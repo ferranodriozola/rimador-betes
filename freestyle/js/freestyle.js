@@ -25,18 +25,26 @@
 // sigui que una sessio sense final tampoc no repeteix cap rima fins que les ha
 // fet servir totes.
 //
-// EL ?v= DE LES IMPORTACIONS el reescriu el deploy.yml, com a la resta de
-// moduls del joc (vegeu el comentari de dalt de principal.js).
+// EL BEAT es opcional, i va a part de les paraules: te el seu propi BPM i no sap res
+// del temps de cada paraula. Tot el que fa aqui es engegar-lo, aturar-lo i posar-lo en
+// pausa alhora que la sessio. El motor (beat-engine.js i companyia) nomes es baixa si
+// algu marca la casella: qui no en vol, no paga res. Si el beat peta, les paraules
+// segueixen igual (vegeu engegarBeat).
+//
+// EL ?v= DE LES IMPORTACIONS el reescriu el deploy.yml, com als moduls del joc
+// (vegeu el comentari de dalt de principal.js). Els del joc s'han de demanar amb
+// el mateix ?v= que fan servir ells: si no, el navegador en carregaria dos.
 
 import {
     carregarVersions, carregarIndex, carregarDialecte,
     grupDeRimes, respostesValides, escoltarProgres,
-} from './dades.js?v=dev';
-import { marge, rondesPersonalitzades, triarParaula } from './objectius.js?v=dev';
-import { llavorNova } from './personalitzat.js?v=dev';
-import { formatarTemps } from './motor.js?v=dev';
-import * as ui from './ui.js?v=dev';
-import * as dialecte from './dialecte.js?v=dev';
+} from '../../joc/js/dades.js?v=dev';
+import { marge, rondesPersonalitzades, triarParaula } from '../../joc/js/objectius.js?v=dev';
+import { llavorNova } from '../../joc/js/personalitzat.js?v=dev';
+import { formatarTemps } from '../../joc/js/motor.js?v=dev';
+import * as ui from '../../joc/js/ui.js?v=dev';
+import * as dialecte from '../../joc/js/dialecte.js?v=dev';
+import { STYLES, STYLE_IDS, DEFAULT_STYLE } from './beat-styles.js?v=dev';
 
 // Els limits del formulari. Dos segons per paraula ja es un ritme de batalla;
 // mes de dos minuts ja no es freestyle, es escriure una canco.
@@ -127,6 +135,14 @@ const sessio = {
 
 let opcionsDificultat = null;
 let marquesAccents = null;
+let opcionsEstil = null;
+
+// El context d'audio es un de sol per a tota la visita: els navegadors en limiten el
+// nombre, i a l'iPhone n'hi ha prou amb uns pocs per quedar-se sense so.
+let contextBeat = null;
+let motorBeat = null;       // la promesa de l'import, que nomes es fa una vegada
+let beatActual = null;
+let peticioBeat = 0;        // com a peticioBloqueig: el motor pot contestar tard
 
 // Mentre una sessio s'esta preparant (el loader, o el fitxer del dialecte que
 // baixa), una segona crida a comencarSessio -un doble clic- deixaria dos
@@ -140,6 +156,7 @@ const el = {};
 const NOMS = [
     'pantalla-ajustos', 'pantalla-generador', 'pantalla-fi',
     'fs-segons', 'fs-paraules', 'fs-sense-limit', 'fs-durada', 'fs-dificultat',
+    'fs-beat', 'fs-beat-opcions', 'fs-beat-estil', 'fs-bpm', 'fs-bpm-rotul',
     'fs-accents', 'fs-rimes-nota', 'fs-min', 'fs-max', 'fs-sense-sostre',
     'fs-recompte', 'fs-avis', 'fs-comencar',
     'fs-comptador', 'fs-seguent', 'fs-temps', 'fs-barra', 'fs-etiqueta',
@@ -177,8 +194,10 @@ ui.preparar();
 
 opcionsDificultat = ui.grupOpcions(el.fsDificultat, 'dificultat', () => refrescarAjustos());
 marquesAccents = ui.grupMarques(el.fsAccents, 'accent', () => refrescarAjustos());
+pintarEstils();
+opcionsEstil = ui.grupOpcions(el.fsBeatEstil, 'estil', triarEstil);
 
-for (const camp of [el.fsSegons, el.fsParaules, el.fsMin, el.fsMax]) {
+for (const camp of [el.fsSegons, el.fsParaules, el.fsMin, el.fsMax, el.fsBpm]) {
     camp.addEventListener('input', () => refrescarAjustos());
     // En marxar del camp, el formulari ensenya el que s'usara de debo: 500
     // segons passen a 120, i un maxim menor que el minim puja fins al minim.
@@ -203,6 +222,12 @@ el.fsSenseLimit.addEventListener('change', () => {
     if (!senseLimit && el.fsParaules.value === '') {
         el.fsParaules.value = String(PER_DEFECTE.paraules);
     }
+    refrescarAjustos();
+});
+
+el.fsBeat.addEventListener('change', () => {
+    el.fsBeatOpcions.hidden = !el.fsBeat.checked;
+    if (el.fsBeat.checked) carregarMotorBeat().catch(() => {});
     refrescarAjustos();
 });
 
@@ -260,7 +285,9 @@ document.addEventListener('visibilitychange', () => {
 estat.config = llegirAjustosDesats();
 omplirFormulari(estat.config);
 marquesAccents.seleccionar(estat.config.accents);
+opcionsEstil.seleccionar(estat.config.beat.estil);
 opcionsDificultat.seleccionar(estat.config.dificultat);
+if (estat.config.beat.actiu) carregarMotorBeat().catch(() => {});
 
 arrencar();
 
@@ -309,7 +336,7 @@ function triarDialecte(codi) {
  * qui ha arribat amb un ?d= d'algu altre no el te desat enlloc.
  */
 function enllacDeLaMarca(codi) {
-    ui.el.capcaleraMarca.setAttribute('href', `freestyle_beta.html?d=${encodeURIComponent(codi)}`);
+    ui.el.capcaleraMarca.setAttribute('href', `./?d=${encodeURIComponent(codi)}`);
 }
 
 // ------------------------------------------------------------------- Ajustos
@@ -344,6 +371,14 @@ function rimesNetes(cru, mena) {
 function accentsNets(cru, mena) {
     const accents = ACCENTS_VALIDS.filter((a) => (cru || []).includes(a));
     return accents.length > 0 ? accents : PER_DEFECTE.accents[mena].slice();
+}
+
+/** El beat: apagat si no s'ha dit el contrari, i el BPM dins del marge de l'estil. */
+function beatNet(cru) {
+    const dades = cru || {};
+    const estil = STYLES[dades.estil] ? dades.estil : DEFAULT_STYLE;
+    const { bpm } = STYLES[estil];
+    return { actiu: dades.actiu === true, estil, bpm: enterEntre(dades.bpm, bpm, bpm.default) };
 }
 
 /**
@@ -383,6 +418,7 @@ function netejar(cru) {
         accents: accentsPerMena[dificultat],
         accentsPerMena,
         dificultat,
+        beat: beatNet(dades.beat),
     };
 }
 
@@ -430,6 +466,49 @@ function omplirFormulari(config) {
     el.fsSenseSostre.checked = config.max === Infinity;
     el.fsMax.value = config.max === Infinity ? '' : String(config.max);
     el.fsMax.disabled = config.max === Infinity;
+
+    const { actiu, estil, bpm } = config.beat;
+    const marge = STYLES[estil].bpm;
+    el.fsBeat.checked = actiu;
+    el.fsBeatOpcions.hidden = !actiu;
+    el.fsBpm.min = String(marge.min);
+    el.fsBpm.max = String(marge.max);
+    el.fsBpm.value = String(bpm);
+    el.fsBpmRotul.textContent = `BPM (de ${marge.min} a ${marge.max})`;
+}
+
+/** Una opcio per estil, amb el mateix format que les de la rima. */
+function pintarEstils() {
+    el.fsBeatEstil.replaceChildren(...STYLE_IDS.map((id) => {
+        const boto = document.createElement('button');
+        boto.className = 'opcio';
+        boto.type = 'button';
+        boto.dataset.estil = id;
+        boto.setAttribute('role', 'radio');
+        boto.setAttribute('aria-checked', 'false');
+        const titol = document.createElement('span');
+        titol.className = 'opcio__titol';
+        titol.textContent = STYLES[id].name;
+        const text = document.createElement('span');
+        text.className = 'opcio__text';
+        text.textContent = STYLES[id].desc;
+        boto.append(titol, text);
+        return boto;
+    }));
+}
+
+/**
+ * Triar un estil posa el seu BPM de sempre, i a partir d'aqui es pot canviar dins del
+ * seu marge. El mateix estil no fa res: es el que passa en arrencar, quan
+ * `seleccionar` torna a marcar el que hi havia desat, amb el BPM que tenia.
+ */
+function triarEstil(estil) {
+    if (!estat.config || estil === estat.config.beat.estil) return;
+    estat.config = netejar({
+        ...estat.config,
+        beat: { ...estat.config.beat, estil, bpm: STYLES[estil].bpm.default },
+    });
+    omplirFormulari(estat.config);
 }
 
 /**
@@ -445,6 +524,11 @@ function llegirFormulari() {
     if (el.fsMin.value !== '') dades.min = el.fsMin.value;
     if (el.fsSenseSostre.checked) dades.max = Infinity;
     else if (el.fsMax.value !== '') dades.max = el.fsMax.value;
+    dades.beat = {
+        actiu: el.fsBeat.checked,
+        estil: opcionsEstil.valor(),
+        bpm: el.fsBpm.value !== '' ? el.fsBpm.value : estat.config.beat.bpm,
+    };
     return dades;
 }
 
@@ -631,6 +715,8 @@ async function engegarSessio() {
 
     const config = estat.config;
     desarAjustos(config);
+    // Abans del primer await: fora del clic, el navegador no deixaria sonar res.
+    if (config.beat.actiu) despertarAudio();
 
     const anatBe = await ambCarregant(estat.dialecte, async () => {
         sessio.index = await carregarIndex();
@@ -662,6 +748,9 @@ async function engegarSessio() {
     sessio.compteVist = null;
     sessio.fet = 0;
     comencarPas(-1);
+    // Amb el compte enrere i no pas amb la primera paraula: quan surti ja s'hi ha
+    // d'estar a dins.
+    engegarBeat(config.beat);
     // Cada 100 ms perque la barra no es vegi saltar; el temps de debo el marca
     // instantFinal, no pas el nombre de tics (com a la Partida de motor.js).
     clearInterval(sessio.temporitzador);
@@ -787,6 +876,7 @@ function pausar() {
     if (!sessio.enMarxa || sessio.avancant || sessio.restantsEnPausa !== null) return;
     sessio.restantsEnPausa = Math.max(0, sessio.instantFinal - Date.now());
     pintarPausa(true);
+    if (beatActual) beatActual.pause();
 }
 
 function continuar() {
@@ -794,6 +884,7 @@ function continuar() {
     sessio.instantFinal = Date.now() + sessio.restantsEnPausa;
     sessio.restantsEnPausa = null;
     pintarPausa(false);
+    if (beatActual) beatActual.resume();
     tic();
 }
 
@@ -837,6 +928,64 @@ function aturarSessio() {
     sessio.restantsEnPausa = null;
     pintarPausa(false);
     deixarAnarPantalla();
+    aturarBeat();
+}
+
+// ---------------------------------------------------------------------- Beat
+
+function carregarMotorBeat() {
+    if (!motorBeat) {
+        motorBeat = import('./beat-engine.js?v=dev').catch((error) => {
+            // Que el proxim intent ho torni a provar: pot ser un tall de xarxa.
+            motorBeat = null;
+            throw error;
+        });
+    }
+    return motorBeat;
+}
+
+/**
+ * S'ha de cridar dins del clic: un context creat o represa fora d'un gest de l'usuari
+ * es queda mut. El tipus "playback" es perque el commutador de silenci de l'iPhone no
+ * s'hi endugui el beat, cosa que la Web Audio fa per defecte.
+ */
+function despertarAudio() {
+    try {
+        if (!contextBeat) {
+            const Context = window.AudioContext || window.webkitAudioContext;
+            contextBeat = new Context({ latencyHint: 'playback' });
+            if (navigator.audioSession) navigator.audioSession.type = 'playback';
+        }
+        contextBeat.resume().catch(() => {});
+    } catch (error) {
+        console.warn('No s\'ha pogut preparar l\'audio: la sessio anira sense beat', error);
+    }
+}
+
+/** Una llavor nova a cada sessio. Si peta, les paraules ni se n'assabenten. */
+async function engegarBeat({ actiu, estil, bpm }) {
+    if (!actiu || !contextBeat) return;
+    const meva = ++peticioBeat;
+    try {
+        const { createBeat } = await carregarMotorBeat();
+        // L'han aturada mentre es baixava el motor.
+        if (meva !== peticioBeat || !sessio.enMarxa) return;
+        const seed = Math.floor(Math.random() * 2 ** 32);
+        console.debug(`Beat: ${estil}, ${bpm} BPM, llavor ${seed}`);
+        beatActual = createBeat({ style: estil, bpm, seed, context: contextBeat });
+        beatActual.start();
+        if (sessio.restantsEnPausa !== null) beatActual.pause();
+    } catch (error) {
+        console.warn('No s\'ha pogut engegar el beat', error);
+    }
+}
+
+/** Musicalment si encara sona; si la sessio estava en pausa, ja no sona i s'acaba. */
+function aturarBeat() {
+    peticioBeat++;
+    if (!beatActual) return;
+    beatActual.stop({ fade: true });
+    beatActual = null;
 }
 
 // --------------------------------------------------------- Pantalla encesa
@@ -1014,11 +1163,9 @@ function pintarFi(completa) {
     // Cada paraula, sencera, es un enllac al cercador amb totes les seves rimes:
     // el mateix dialecte i la mateixa mena de rima que la sessio, en una
     // pestanya nova perque no es perdi la llista (vegeu enllacDeRimes a ui.js).
-    // L'arrel del lloc es "./": la pagina penja de l'arrel, no pas de joc/.
     el.fsFiLlista.replaceChildren(...sortides.map(({ objectiu, rimes }) => {
         const enllac = ui.enllacDeRimes(objectiu.mostrar, {
             objectiu: objectiu.mostrar, dialecte: codi, dificultat: config.dificultat,
-            arrel: './',
         });
         const rimesText = document.createElement('span');
         rimesText.className = 'trobades__rimes';

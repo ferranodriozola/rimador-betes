@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Pàgina de proves dels beats. No hi enllaça res i el noindex la deixa fora del
+         sitemap (vegeu "Regenerar el sitemap.xml" a deploy.yml). -->
+    <meta name="robots" content="noindex, nofollow">
+    <title>Beats: audició</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 720px; margin: 0 auto; padding: 16px; color: #222; background: #fff; }
+        h1 { font-size: 1.3rem; margin: 0 0 12px; }
+        form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+        label { display: grid; gap: 4px; font-size: 0.85rem; }
+        select, input, button { font: inherit; padding: 8px; box-sizing: border-box; width: 100%; }
+        .botons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+        pre { background: #f4f4f4; padding: 10px; white-space: pre-wrap; font-size: 0.8rem; min-height: 5em; }
+        table { border-collapse: collapse; width: 100%; font-size: 0.8rem; margin-top: 8px; }
+        th, td { border: 1px solid #ccc; padding: 4px 6px; text-align: right; }
+        th:first-child, td:first-child { text-align: left; }
+        @media (max-width: 480px) { form { grid-template-columns: 1fr; } .botons { grid-template-columns: repeat(2, 1fr); } }
+    </style>
+</head>
+<body>
+    <h1>Audició de beats</h1>
+    <form id="ajustos">
+        <label>Estil <select id="estil"></select></label>
+        <label>BPM <input id="bpm" type="number" step="1"></label>
+        <label>Llavor <input id="llavor" type="number" min="1" step="1"></label>
+    </form>
+    <div class="botons">
+        <button type="button" id="play">Play</button>
+        <button type="button" id="pausa">Pausa</button>
+        <button type="button" id="stop">Stop (fade)</button>
+        <button type="button" id="nova">Llavor nova</button>
+    </div>
+    <pre id="estat">Tria un estil i prem Play.</pre>
+    <button type="button" id="mesura">Mesura tots els estils (20 s cadascun, fora de línia)</button>
+    <div id="taula"></div>
+
+<script type="module">
+// Amb cometes dobles a posta: el sed de deploy.yml que estampa el ?v= als HTML s'atura en
+// una cometa doble, i amb de simples s'empassaria la resta de la linia.
+import { createBeat, renderOffline } from "./js/beat-engine.js?v=dev";
+import { STYLES, STYLE_IDS } from "./js/beat-styles.js?v=dev";
+import { measure } from "./js/beat-measure.js?v=dev";
+
+const $ = (id) => document.getElementById(id);
+let context = null;
+let beat = null;
+
+for (const id of STYLE_IDS) $('estil').add(new Option(STYLES[id].name, id));
+
+function triarEstil() {
+    const { bpm } = STYLES[$('estil').value];
+    Object.assign($('bpm'), { min: bpm.min, max: bpm.max, value: bpm.default });
+}
+$('estil').addEventListener('change', triarEstil);
+triarEstil();
+$('llavor').value = 1 + Math.floor(Math.random() * 99999);
+
+function audio() {
+    if (!context) {
+        const Context = window.AudioContext || window.webkitAudioContext;
+        context = new Context({ latencyHint: 'playback' });
+    }
+    context.resume();
+    return context;
+}
+
+$('play').addEventListener('click', () => {
+    const ctx = audio();
+    beat = createBeat({ style: $('estil').value, bpm: Number($('bpm').value), seed: Number($('llavor').value), context: ctx });
+    beat.start();
+    $('pausa').textContent = 'Pausa';
+});
+$('pausa').addEventListener('click', () => {
+    if (!beat) return;
+    if ($('pausa').textContent === 'Pausa') {
+        beat.pause();
+        $('pausa').textContent = 'Continua';
+    } else {
+        beat.resume();
+        $('pausa').textContent = 'Pausa';
+    }
+});
+$('stop').addEventListener('click', () => beat && beat.stop({ fade: true }));
+$('nova').addEventListener('click', () => { $('llavor').value = 1 + Math.floor(Math.random() * 99999); });
+
+setInterval(() => {
+    if (!beat) return;
+    const { state, section, bar, cycle, liveSources, queued } = beat.debug();
+    const { tonic, mode, progressions, renderMs, bpm, seed } = beat.info;
+    $('estat').textContent = `${state}, ${section ?? '-'} compàs ${bar ?? '-'} (cicle ${cycle ?? '-'})\n`
+        + `bpm ${bpm}, llavor ${seed}, tònica midi ${tonic} ${mode}\n`
+        + `progressions: ${progressions.join('  |  ')}\n`
+        + `render ${renderMs ?? '…'} ms, fonts vives ${liveSources}, a la cua ${queued}, context ${context?.state}`;
+}, 200);
+
+$('mesura').addEventListener('click', async () => {
+    $('mesura').disabled = true;
+    const files = [];
+    for (const id of STYLE_IDS) {
+        $('taula').textContent = `Renderitzant ${STYLES[id].name}…`;
+        const { buffer } = await renderOffline({ style: id, bpm: STYLES[id].bpm.default, seed: Number($('llavor').value), seconds: 20 });
+        const m = measure(buffer);
+        files.push(`<tr><td>${STYLES[id].name}</td><td>${m.peakDb.toFixed(1)}</td><td>${m.rmsDb.toFixed(1)}</td><td>${m.lufs.toFixed(1)}</td><td>${m.crest.toFixed(1)}</td></tr>`);
+    }
+    $('taula').innerHTML = `<table><tr><th>Estil</th><th>Pic dBFS</th><th>RMS dB</th><th>LUFS aprox.</th><th>Factor de cresta</th></tr>${files.join('')}</table>`;
+    $('mesura').disabled = false;
+});
+</script>
+</body>
+</html>
