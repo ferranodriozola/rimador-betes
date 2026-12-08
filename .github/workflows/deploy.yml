@@ -114,12 +114,12 @@ jobs:
           # existeix dins del paquet que es publica.
           #
           # Les fonts són les mateixes que abans (css/js que passen pel gulp,
-          # més avis/ i els mòduls del joc). El missatges.json d'avis/ no hi
+          # més avis/ i els mòduls del joc i del freestyle). El missatges.json d'avis/ no hi
           # és a posta: el llegeix el navegador en temps real. Les DADES del
           # joc tampoc: van amb el resum propi del joc/dades/versions.json.
           # Es resumeixen sha i ruta de cada fitxer de l'índex, o sigui que no
           # depèn de la data ni de l'historial.
-          VERSIO=$(git ls-files -s -- 'css/*.scss' 'js/*.js' 'avis/*.js' 'avis/*.css' 'joc/js/*.js' 'joc/css/*.scss' | sha1sum | cut -c1-7)
+          VERSIO=$(git ls-files -s -- 'css/*.scss' 'js/*.js' 'avis/*.js' 'avis/*.css' 'joc/js/*.js' 'joc/css/*.scss' 'freestyle/js/*.js' 'freestyle/css/*.scss' | sha1sum | cut -c1-7)
           echo "Versió del codi: $VERSIO"
           echo "versio=$VERSIO" >> "$GITHUB_OUTPUT"
 
@@ -155,7 +155,10 @@ jobs:
           #
           # Van amb cometes simples perquè són codi JS ("from './ui.js?v=...'"),
           # no atributs d'HTML.
-          find joc/js -type f -name "*.js" -exec sed -i -E "/^[[:space:]]*\/\//!s/(\.js\?v=)[^']*/\1$NOVA_VERSIO/g" {} +
+          #
+          # El freestyle/js hi ha de ser sí o sí: importa mòduls del joc, i si els
+          # demanés amb un altre ?v= el navegador en carregaria una segona còpia.
+          find joc/js freestyle/js -type f -name "*.js" -exec sed -i -E "/^[[:space:]]*\/\//!s/(\.js\?v=)[^']*/\1$NOVA_VERSIO/g" {} +
 
           # Això NO es comiteja: el paquet es puja tal com és a l'arbre de
           # treball (upload-pages-artifact amb path '.'). Vegeu el pas anterior.
@@ -293,6 +296,7 @@ jobs:
                      dialectes_col/ca/apendix/internat/col_3_ca.apendix.idx.txt \
                      dist/css/styles.min.css \
                      dist/css/joc.min.css \
+                     dist/css/freestyle.min.css \
                      dist/js/script.min.js \
                      sitemap.xml \
                      robots.txt; do
