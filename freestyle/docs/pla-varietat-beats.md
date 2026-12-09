@@ -23,25 +23,25 @@ En canvi, no canvia:
 | punt | què | fitxers |
 |---|---|---|
 | 1 | La llavor tria el punt de partida: groove, ritme d'acords, baix, figura, arpegi | `beat-compose.js` |
-| 6 | Més línies de baix a tots els estils | `beat-styles.js`, `beat-compose.js` (trap i drill) |
-| 5 | La llavor decideix quines parts sonen i com es toquen els acords | `beat-compose.js`, `beat-styles.js` |
-| 2 | Més d'un instrument per part, amb sons nous | `beat-synth.js`, `beat-engine.js`, `beat-styles.js` |
+| 2 | Més línies de baix a tots els estils | `beat-styles.js`, `beat-compose.js` (trap i drill) |
+| 3 | La llavor decideix quines parts sonen i com es toquen els acords | `beat-compose.js`, `beat-styles.js` |
+| 4 | Més d'un instrument per part, amb sons nous | `beat-synth.js`, `beat-engine.js`, `beat-styles.js` |
 | — | Verificació, eines d'audició i documentació | `beat-test.html`, `README.md`, `docs/beat-research.md` |
 
-Fora d'abast: el punt 3 (timbre per sessió), el punt 4 (progressions generades) i el problema del `gulpfile.js` i el `freestyle.min.css`.
+Fora d'abast: el timbre per sessió, les progressions generades i el problema del `gulpfile.js` i el `freestyle.min.css`.
 
 ## Pla
 
-Ordre: 1 → 6 → 5 → 2. Els punts toquen els mateixos fitxers, o sigui que es fan un darrere l'altre. Sense commits: els fa l'usuari.
+Ordre: 1, 2, 3, 4. Els punts toquen els mateixos fitxers, o sigui que es fan un darrere l'altre. Sense commits: els fa l'usuari.
 
 ### Punt 1: punt de partida triat per la llavor
 
 - Un generador nou, `rngFor('inici')`, tria l'índex inicial de `groove`, `comp`, `bass`, `figure` i `arp`. És un generador nou perquè no es desplaci cap dels que ja hi ha.
 - Les mutacions continuen igual (+1 des d'on s'ha començat).
-- Si el punt 6 introdueix compatibilitats entre baix i groove, primer es tria el groove i després el baix entre els compatibles.
+- Si el punt 2 introdueix compatibilitats entre baix i groove, primer es tria el groove i després el baix entre els compatibles.
 - `info` ha de dir per on s'ha començat, perquè `beat-test.html` ho pugui ensenyar.
 
-### Punt 6: més línies de baix
+### Punt 2: més línies de baix
 
 - **Estils amb `kind: 'pattern'`** (boom bap, hardcore, jazz rap, G-funk, dembow, old school): de 3 a 4 línies noves per estil, fins a 6 o 7 en total. Han de ser fidels al gènere:
   - boom bap: fonamental, setena i quinta, lligades al bombo;
@@ -53,7 +53,7 @@ Ordre: 1 → 6 → 5 → 2. Els punts toquen els mateixos fitxers, o sigui que e
 - **Compatibilitat amb el bombo.** Una entrada de `patterns` pot ser un text (encaixa amb tots els grooves) o `{ text, grooves: [índexs] }`. Si cal, la mutació de groove salta al baix compatible més proper.
 - Cada línia nova porta `[J]` o la font de `docs/beat-research.md`.
 
-### Punt 5: quines parts sonen, i com
+### Punt 3: quines parts sonen, i com
 
 - Un generador `rngFor('arranjament')` decideix un perfil per a tota la sessió:
   - **Parts opcionals.** Al nivell de l'estil, `arrangement.optional = { lead: p, pad: p, counter: p }` dona la probabilitat que cada part no soni en tota la sessió. Valors `[J]` per estil.
@@ -63,7 +63,7 @@ Ordre: 1 → 6 → 5 → 2. Els punts toquen els mateixos fitxers, o sigui que e
 - `info.arrangement` ha de dir què ha sortit.
 - **Volum.** Sense parts, la sessió pot sonar més fluixa. Es mesura, i si alguna combinació s'allunya més de 1 LU de -14 LUFS, es compensa.
 
-### Punt 2: instruments nous i tria per part
+### Punt 4: instruments nous i tria per part
 
 - El motor ja tria un element de `inst: [ … ]` amb `rngFor('part:<nom>')`. Falta un camp `gain` (en dB, per defecte 0) per a cada opció, que el motor apliqui al nivell de les notes d'aquella part (i també a la lead `mono`). Cal perquè les notes es normalitzen per pic, no per volum percebut.
 - **Fase A, presets amb els sintetitzadors d'ara** (només dades):
@@ -109,14 +109,14 @@ arbre de treball, que els commits els faig jo. Fes els punts en aquest ordre:
    de groove, comp, bass, figure i arp. Les mutacions continuen igual (+1). Exposa
    les tries a info.
 
-2. Punt 6 (beat-styles.js, beat-compose.js): 3-4 línies de baix noves per a cada
+2. Punt 2 (beat-styles.js, beat-compose.js): 3-4 línies de baix noves per a cada
    estil amb kind 'pattern', fidels al gènere i amb [J] o font. A trap i drill,
    passa `figure` a `figures` (llista de llistes, 4-5 per estil), triada per la
    llavor. Admet que una entrada de `patterns` sigui { text, grooves: [...] } per
    lligar-la als grooves amb què encaixa, i fes que la tria inicial i la mutació de
    groove ho respectin.
 
-3. Punt 5 (beat-compose.js, beat-styles.js): un generador rngFor('arranjament')
+3. Punt 3 (beat-compose.js, beat-styles.js): un generador rngFor('arranjament')
    decideix per a tota la sessió:
    - quines parts opcionals no sonen (arrangement.optional = { lead, pad, counter }
      amb probabilitats [J] per estil). Mai sense lead i sense counter alhora; si no
@@ -128,7 +128,7 @@ arbre de treball, que els commits els faig jo. Fes els punts en aquest ordre:
    - si el counter fa answer o arp, quan l'estil té tots dos.
    Exposa-ho a info.arrangement.
 
-4. Punt 2 (beat-synth.js, beat-engine.js, beat-styles.js): el motor ja tria un
+4. Punt 4 (beat-synth.js, beat-engine.js, beat-styles.js): el motor ja tria un
    element de inst: [...]. Afegeix un camp `gain` (dB, per defecte 0) per opció,
    aplicat al nivell de les notes de la part (també a la lead mono). Després:
    (A) presets nous amb els sintetitzadors d'ara; (B) 3-4 sintetitzadors nous
