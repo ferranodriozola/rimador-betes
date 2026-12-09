@@ -109,17 +109,43 @@ dins. La **pausa** atura el rellotge d'àudio, o sigui que torna exactament on e
 cua que s'apaga. A cada sessió, una llavor nova, que surt a la consola en nivell
 `debug`: la mateixa llavor dona exactament el mateix beat.
 
+### Què canvia d'una sessió a l'altra
+
+Dues sessions del mateix estil han de sonar diferents sense deixar de ser l'estil. A
+part de la tonalitat i les progressions, la llavor decideix, una vegada per sessió:
+
+- **Per on comença**: el groove, el ritme d'acords, la línia de baix (a trap i drill,
+  la figura de l'808) i l'arpegi. Després, cada bloc de 8 compassos en canvia una
+  sola cosa, la següent de la llista. Hi ha línies de baix lligades als bombos d'un
+  groove: només sonen amb aquell groove, i si el groove canvia, el baix salta a la
+  següent que hi encaixa.
+- **Quines parts no sonen**: el lead, el pad o el contracant poden faltar tota la
+  sessió (`arrangement.optional`). Mai falten alhora el lead i el contracant, i si no
+  hi ha lead, el contracant entra a les tornades. A trap, drill i G-funk el lead no
+  falta mai, perquè n'és la identitat.
+- **Com es toquen els acords**: en bloc o arpegiats (`chords.arps`, `chords.arpProb`),
+  i si el contracant respon a la melodia o arpegia.
+- **Amb quin so**: cada part tria entre 2 i 4 instruments (`inst: [...]`). Cada opció
+  porta el seu `gain` en dB, perquè les notes es normalitzen per pic, i dos sons amb
+  el mateix pic no sonen igual de forts.
+
+Cada decisió té el seu generador (`rngFor('inici')`, `rngFor('arranjament')`,
+`rngFor('part:chords')`…), de manera que afegir-ne una no canvia les altres.
+
 ### Per tocar-lo
 
 - **Afinar un estil** és tocar `beat-styles.js` i prou. Els patrons són text llegible,
   i el format és a dalt del fitxer. Les etiquetes `[n]` remeten a les fonts de
   `docs/beat-research.md`, i `[J]` vol dir que el número és de judici, no de cap font:
   és el primer que cal tocar si un estil no sona bé.
-- **Escoltar-lo**: `freestyle/beat-test.html` deixa triar estil, BPM i llavor. El botó
-  de mesurar renderitza tots els estils pel graf de veritat i n'ensenya els nivells.
-- **Si canvies un `levels` o la barreja, torna a mesurar.** El `trim` de cada estil és
-  el que els iguala de volum, i el `DynamicsCompressorNode` aplica el seu propi guany,
-  o sigui que el resultat no es pot deduir: s'ha de mesurar.
+- **Escoltar-lo**: `freestyle/beat-test.html` deixa triar estil, BPM i llavor, i
+  ensenya què ha triat la llavor: l'inici, els instruments i l'arranjament. El botó de
+  mesurar renderitza 8 llavors de cada estil fins a la primera tornada, pel graf de
+  veritat, i en dona el LUFS mínim i màxim, el pic i el `renderMs`.
+- **Si canvies un `levels`, un `gain` o la barreja, torna a mesurar.** El `trim` de cada
+  estil és el que els iguala de volum, i el `DynamicsCompressorNode` aplica el seu
+  propi guany, o sigui que el resultat no es pot deduir: s'ha de mesurar. L'objectiu
+  és -14 ±1 LUFS amb totes les llavors i el pic per sota de -1 dBFS.
 
 ### Per què està fet així
 
