@@ -1,7 +1,7 @@
 # Compilador de la classificacio (leaderboard) del joc.
 #
-# Funciona igual que stats/stats.py: llegeix el full de calcul de Google publicat
-# en CSV (on el Google Apps Script va apuntant les puntuacions que envia la gent)
+# Funciona igual que stats/stats.py: demana amb una clau el full de calcul de
+# Google (on el Google Apps Script va apuntant les puntuacions que envia la gent)
 # i n'escriu un ranquing net a joc/dades/classificacio.json, que es el que mostra
 # la pantalla de classificacio del joc.
 #
@@ -21,19 +21,25 @@
 # Els tres es veuen al joc, a les dues pestanyes de la pantalla de classificacio
 # (vegeu pintarDiaria i pintarModalitats a joc/js/).
 #
+# I, EN UN FITXER A PART, stats/estadistiques_joc.json: les partides de cada
+# dia i les de cada mitja hora, per als gràfics del joc de dades.html (vegeu
+# grafics_de_dades). Va a part i no dins del classificacio.json perquè aquell se
+# l'ha de baixar el joc i aquests números només els vol la pàgina d'estadístiques.
+#
 # EL DIALECTE NO PARTEIX EL RANQUING. Es guarda al full i viatja amb cada
 # entrada, i el joc el posa entre parentesis a cada fila, pero no fa taules a
 # part: quatre classificacions de quatre persones cadascuna no son cap
 # classificacio. Aixi tothom surt a la mateixa taula i es veu en que jugava.
 #
 # Execucio (a ma, quan es vulgui refrescar el ranquing):
-#   python joc/eines/compilar_classificacio.py
+#   CLAU_LECTURA_FULLS='...' python joc/eines/compilar_classificacio.py
 
+import io
 import json
 import os
-import ssl
+import sys
 import unicodedata
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 #zone info
@@ -44,12 +50,15 @@ try:
 except ModuleNotFoundError:
     pd = None
 
-ssl._create_default_https_context = ssl._create_unverified_context
+# L'eina de llegir els fulls privats la comparteix amb stats/stats.py.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "stats"))
+from llegir_full import baixar_full
 
 # --- Configuracio -----------------------------------------------------------
 
-# El full publicat en CSV (Fitxer > Comparteix > Publica a la web > CSV). 
-URL_FULL_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRwuOIIAtFLHbvQpMS_gHPTBOyge4TCoXb--viKHL3tTux1qkDgv9evA_wy2aYVzGKXTDfEefqtXC4l/pub?output=csv"
+# El full es privat: es demana al seu Apps Script amb una clau (vegeu
+# stats/llegir_full.py). L'adreca es la mateixa URL_ENVIAMENT de joc/js/classificacio.js.
+URL_APPS_SCRIPT = "https://script.google.com/macros/s/AKfycbz6mXph0DU7jZPKg-EAHSbVPJoFLDgvNbocAGv4HGkruOH_ZoauwNKAxUu3SaRLbxPbzg/exec"
 
 # Quantes posicions guardem per modalitat.
 TOP_N = 15
@@ -66,12 +75,27 @@ DIES_DIARIA = 30
 DIR_JOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUTA_JSON = os.path.join(DIR_JOC, "dades", "classificacio.json")
 
+# Els gràfics del joc de dades.html, al costat de les estadístiques de les
+# cerques (stats/estadistiques_rimador.json), que és on les busca la pàgina.
+RUTA_GRAFICS = os.path.join(os.path.dirname(DIR_JOC), "stats", "estadistiques_joc.json")
+
+# Quants dies dibuixa el gràfic de partides de dades.html: els mateixos que el
+# de cerques (vegeu dades_grafic_linia a stats/stats.py), que va just a sobre.
+DIES_GRAFIC = 30
+
 NOM_MODE = {"illimitat": "Il·limitat", "diaria": "Paraula del dia"}
 NOM_DIFICULTAT = {"facil": "Fàcil", "dificil": "Difícil"}
 
 # Els rellotges de l'il·limitat (vegeu les opcions de temps de joc/index.html).
 # Un rellotge que no sigui cap d'aquests es titula amb els segons i prou.
 NOM_TEMPS = {"30": "Llampec", "60": "Estàndard", "120": "Lent"}
+
+# Quines partides son possibles. Han de dir el mateix que apps_script_classificacio.gs:
+# l'Apps Script ja ho filtra al rebre-les, pero l'adreca on s'envien es publica i
+# hi pot haver files d'abans de les comprovacions (o escrites a ma al full).
+SEGONS_PERMESOS = {30, 60, 120}
+SEGONS_DIARIA = 60
+MAX_PUNTS_PER_SEGON = 1.5
 
 # Les columnes que ha de dur el full. 
 COLUMNES = ["Data", "Sobrenom", "Mode", "Dificultat", "Segons", "Punts",
@@ -152,6 +176,78 @@ def estadistiques(df, diaria, dies):
     return {"modalitats": per_modalitat, "diaria": per_dia, "diaria_totals": totals}
 
 
+# --- Grafics de dades.html --------------------------------------------------
+#
+# Compten les mateixes PARTIDES que les estadistiques de sobre: les que han
+# passat les comprovacions del main(). Les partides de zero punts no hi son
+# perque el joc no les envia (vegeu enviarResultat a joc/js/principal.js), ni
+# les del mode personalitzat o del freestyle, que no pugen enlloc.
+
+def grafic_partides_per_dia(df):
+    """Les partides de cada modalitat, dia per dia, dels darrers DIES_GRAFIC dies.
+
+    Els mateixos dies que el grafic de cerques: d'avui menys 30 fins a ahir, i
+    els dies sense cap partida hi surten a zero. El dia es el de la partida
+    (DataPartida) i no pas el d'arribada: una puntuacio que va pujar l'endema
+    perque no hi havia connexio compta el dia que es va jugar.
+    """
+    avui = datetime.now(tz_espanya).date()
+    recompte = df.groupby(["dia", "Mode"]).size()
+
+    resultat = []
+    for enrere in range(DIES_GRAFIC, 0, -1):
+        dia = avui - timedelta(days=enrere)
+        clau = dia.strftime("%Y-%m-%d")
+        resultat.append({
+            "data": dia.strftime("%d/%m"),
+            "diaria": int(recompte.get((clau, "diaria"), 0)),
+            "illimitat": int(recompte.get((clau, "illimitat"), 0)),
+        })
+    return resultat
+
+
+def grafic_partides_per_hora(df):
+    """Quin tant per cent de les partides cau a cada mitja hora del dia.
+
+    El mateix calcul que dades_grafic_hores de stats/stats.py, perque les dues
+    linies van al mateix grafic: 48 trams de mitja hora i, a cadascun, el
+    percentatge de totes les partides de l'historic que hi han caigut.
+
+    L'hora que hi ha al full es la d'arribada (la columna Data), que es la de
+    final de partida... llevat que la puntuacio hagi esperat a la cua sense
+    connexio. Les que han arribat un altre dia que no pas el de la partida es
+    deixen fora: d'aquestes no sabem a quina hora es van jugar.
+    """
+    arribada = df["Data"]
+    mateix_dia = arribada.dt.strftime("%Y-%m-%d") == df["dia"]
+    trams = arribada[mateix_dia].dt.floor("30min").dt.strftime("%H:%M")
+    recompte = trams.value_counts()
+    total = len(trams)
+
+    resultat = []
+    for hora in range(24):
+        for minut in ("00", "30"):
+            tram = f"{hora:02d}:{minut}"
+            percentatge = recompte.get(tram, 0) / total * 100 if total else 0
+            resultat.append({"hora": tram, "percentatge": round(float(percentatge), 2)})
+    return resultat
+
+
+def grafics_de_dades(df):
+    """El contingut de stats/estadistiques_joc.json.
+
+    Amb la mateixa forma que el bloc "grafics" de stats/estadistiques_rimador.json,
+    perque dades.html llegeix tots dos fitxers de la mateixa manera.
+    """
+    return {
+        "actualitzacio": datetime.now(tz_espanya).strftime("%d/%m/%Y %H:%M:%S"),
+        "grafics": {
+            "grafic_linia_diaria": grafic_partides_per_dia(df),
+            "grafic_linia_hores": grafic_partides_per_hora(df),
+        },
+    }
+
+
 # --- Proces -----------------------------------------------------------------
 
 def classificacio_buida():
@@ -170,7 +266,7 @@ def main():
 
     # Gestió estricta d'errors per aturar Github Actions si hi ha problemes
     try:
-        df = pd.read_csv(URL_FULL_CSV)
+        df = pd.read_csv(io.StringIO(baixar_full(URL_APPS_SCRIPT, ["Data", "Sobrenom"])))
         if df.empty:
             raise ValueError("El CSV s'ha descarregat però està completament buit.")
     except Exception as e:
@@ -189,6 +285,15 @@ def main():
     for columna in ["Sobrenom", "Mode", "Dificultat", "Segons", "Paraula",
                     "Usuari", "Dialecte", "DataPartida"]:
         df[columna] = df[columna].fillna("").astype(str)
+
+    # Nomes passen les partides que el joc pot haver jugat de veritat: un mode,
+    # una dificultat i un rellotge que existeixen, i uns punts que caben en el
+    # temps que dura la partida.
+    segons_num = pd.to_numeric(df["Segons"], errors="coerce")
+    segons_ok = segons_num.isin(SEGONS_PERMESOS)
+    segons_ok &= (df["Mode"] != "diaria") | (segons_num == SEGONS_DIARIA)
+    df = df[df["Mode"].isin(NOM_MODE) & df["Dificultat"].isin(NOM_DIFICULTAT)
+            & segons_ok & (df["Punts"] <= segons_num * MAX_PUNTS_PER_SEGON)]
 
     # Nomes es valida la DataPartida (ignorem la de recepcio)
     dia_partida = df["DataPartida"].str.strip()
@@ -234,21 +339,26 @@ def main():
             for dificultat, grup in grup_dia.groupby("Dificultat"):
                 entrada[dificultat] = top_entrades(grup)
 
-    desar(resultat)
-    
+    # Es calcula abans de desar res: si peta, no queda escrit un fitxer sí i
+    # l'altre no.
+    grafics = grafics_de_dades(df)
+
+    desar(resultat, RUTA_JSON)
+    desar(grafics, RUTA_GRAFICS)
+
     n = sum(len(m["top"]) for m in resultat["modalitats"].values())
     millors = sum(len(v) for v in resultat["diaria_millors"].values())
     partides = sum(m["partides"] for m in resultat["estadistiques"]["modalitats"].values())
-    
+
     print(f"Fet: {len(resultat['modalitats'])} modalitats, {n} puntuacions publicades, "
           f"{len(resultat['diaria'])} dies de paraula del dia, {millors} als millors "
-          f"de sempre, {partides} partides comptades a les estadístiques "
+          f"de sempre, {partides} partides comptades a les estadístiques i als gràfics "
           f"(hora: {datetime.now(tz_espanya).strftime('%H:%M:%S')}).")
 
 
-def desar(dades):
-    os.makedirs(os.path.dirname(RUTA_JSON), exist_ok=True)
-    with open(RUTA_JSON, "w", encoding="utf-8", newline="\n") as f:
+def desar(dades, ruta):
+    os.makedirs(os.path.dirname(ruta), exist_ok=True)
+    with open(ruta, "w", encoding="utf-8", newline="\n") as f:
         json.dump(dades, f, ensure_ascii=False, indent=2)
 
 
