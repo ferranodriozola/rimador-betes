@@ -257,8 +257,9 @@ Una pàgina a part, `freestyle_beta.html` **a l'arrel del lloc**
 (`rimador.cat/freestyle_beta.html`), que **no és un joc**: és un generador de
 paraules per a qui fa freestyle. Cada X segons en surt una de nova en gran, amb
 la caixa groga de la partida, i a sota quantes paraules hi rimen. No hi ha cap
-camp de text, ni punts, ni classificació. **Encara no surt al menú** (ni al del
-lloc ni a la portada del joc), però sí al `sitemap.xml` i es pot indexar.
+camp de text, ni punts, ni classificació. Surt al menú del lloc
+(`js/menu.js`), però no a la portada del joc; és al `sitemap.xml` i es pot
+indexar.
 
 La pàgina és a l'arrel, però **tota la resta és del joc**: el full d'estil
 (`dist/css/joc.min.css`), el seu mòdul (`joc/js/freestyle.js`, al costat dels

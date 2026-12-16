@@ -30,8 +30,7 @@
     <loc>https://rimador.cat/joc/</loc>
   </url>
 
-  <!-- El generador de paraules per a freestylers. Encara no és al menú
-       (js/menu.js), però sí que s'ha de poder trobar. -->
+  <!-- El generador de paraules per a freestylers -->
   <url>
     <loc>https://rimador.cat/freestyle_beta.html</loc>
   </url>
