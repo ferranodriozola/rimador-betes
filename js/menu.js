@@ -11,6 +11,7 @@
     <nav aria-label="Menú principal">
       <a href="${arrel}">Rimador.cat</a>
       <a href="${arrel}joc/">El Joc del Rimar</a>
+      <a href="${arrel}freestyle/">Freestyle</a>
       <div class="menu-grup" role="group" aria-labelledby="menu-grup-llistes">
         <p class="menu-grup__titol" id="menu-grup-llistes"><span class="menu-grup__ratlla"></span>Llistes</p>
         <a href="${arrel}llistes/llista_heptasilabs.html">Mots heptasil·làbics</a>
@@ -19,9 +20,9 @@
         <span class="menu-grup__ratlla menu-grup__ratlla--tanca"></span>
       </div>
       <a href="${arrel}dades.html">Estadístiques</a>
-      <a href="${arrel}nosaltres.html">Qui som?</a>
       <a href="${arrel}dialectes.html">Els dialectes</a>
       <a href="${arrel}historial_canvis.html">Historial de canvis</a>
+      <a href="${arrel}nosaltres.html">Qui som?</a>
       <a href="${arrel}error.html">Has trobat un error?</a>
     </nav>
   `;
