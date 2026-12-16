@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Eina interna: es publica amb el lloc perquè és al repositori, però no és per als cercadors. Serveix per triar com s'ensenya la cobertura del diccionari a dades.html; un cop triat, es pot esborrar. -->
+    <meta name="robots" content="noindex, nofollow">
+    <title>Opcions de gràfic: cobertura del diccionari | Rimador.cat</title>
+    <link rel="icon" type="image/webp" href="../assets/R.webp">
+    <link rel="stylesheet" href="../dist/css/styles.min.css?v=dev">
+    <script src="../assets/vendor/chart.js-4.4.1/chart.umd.js"></script>
+    <style>
+        /* El lloc fixa el body a l'alçada de la finestra perquè hi desplaça un
+           contenidor seu, que aquí no hi és: aquesta pàgina es desplaça sencera. */
+        html, body { height: auto; }
+        body { overflow: auto; }
+
+        #text_dades { margin-top: 24px; margin-bottom: 40px; }
+
+        .caixa-criteris p.avis { font-weight: bold; }
+
+        .index-opcions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px 16px;
+            margin: 0 0 6px;
+            padding: 0;
+            list-style: none;
+            font-family: var(--font-divertida);
+            font-size: 14px;
+        }
+        .index-opcions li { list-style: none; }
+        .index-opcions a { color: #d30505; }
+
+        /* La barra de dalt: tria la mesura de les opcions A-H i el tema de totes. */
+        .barra-controls {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px 22px;
+            margin: 0 0 22px;
+            padding: 10px 0;
+            background-color: #00ffff;
+            border-bottom: 3px double #d30505;
+            font-family: var(--font-divertida);
+            font-size: 14px;
+        }
+        .grup-control { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+        .grup-control > span { font-weight: bold; margin-right: 2px; }
+        .pastilla {
+            padding: 3px 11px;
+            border: 2px solid #d30505;
+            border-radius: 999px;
+            background-color: #ffffcc;
+            color: #000000;
+            font: inherit;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .pastilla:hover { background-color: #ff91ff; }
+        .pastilla[aria-pressed="true"] { background-color: #d30505; color: #f6ff00; }
+        .pastilla:focus-visible { outline: 2px solid #0055ff; outline-offset: 2px; }
+
+        .titol-seccio {
+            margin: 38px 0 4px;
+            font-family: var(--font-divertida);
+            font-size: 21px;
+            color: #d30505;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .subtitol-seccio {
+            margin: 0 0 18px;
+            font-family: var(--font-divertida);
+            font-size: 14px;
+            text-align: center;
+        }
+
+        .opcio { scroll-margin-top: 90px; }
+        .opcio-nota {
+            margin: 0 12px 8px;
+            font-family: var(--font-divertida);
+            font-size: 13px;
+            line-height: 1.5;
+        }
+        .opcio-mesura {
+            margin: 0 12px 12px;
+            font-family: var(--font-divertida);
+            font-size: 14px;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        /* Quatre dialectes de costat; dos i dos a les pantalles estretes. */
+        .quadricula-4 {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 14px;
+            margin: 0 12px;
+        }
+
+        .mini { margin: 0; text-align: center; font-family: var(--font-divertida); font-size: 13px; }
+        .mini figcaption { margin-bottom: 4px; font-weight: bold; }
+        .mini-cos { position: relative; height: 150px; }
+        .mini-cos.mig { height: 105px; }
+        .mini-cos.petit { height: 74px; }
+        .mini-centre {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            font-family: var(--font-divertida);
+            font-size: 18px;
+            font-weight: bold;
+        }
+        .mini-cos.mig .mini-centre { align-items: flex-end; padding-bottom: 2px; }
+        .mini-cos.petit .mini-centre { font-size: 11px; }
+        .mini-peu { margin: 4px 0 0; font-size: 12px; }
+
+        /* C: les mateixes barres que les dels filtres de dades.html. */
+        .barres-progres {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin: 0 12px;
+            font-family: var(--font-divertida);
+            font-size: 13px;
+        }
+        .fila-progres {
+            display: grid;
+            grid-template-columns: 125px minmax(0, 1fr) 175px;
+            align-items: center;
+            gap: 10px;
+        }
+        .nom-progres { font-weight: bold; }
+        .barra-progres {
+            height: 25px;
+            border: 2px solid #d30505;
+            border-radius: 8px;
+            background-color: #f2f2f2;
+            overflow: hidden;
+        }
+        .barra-progres > div { height: 100%; }
+        .xifra-progres { text-align: right; white-space: nowrap; }
+
+        /* E: els comptadors de dalt de dades.html. */
+        .comptadors .comptador { margin: 0; }
+        .comptadors .comptador small + small { margin-top: 3px; letter-spacing: 0; text-transform: none; }
+
+        /* F: cent quadradets, un per cada 1 %. */
+        .waffle {
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            gap: 2px;
+            width: 100%;
+            max-width: 150px;
+            aspect-ratio: 1;
+            margin: 0 auto;
+        }
+        .waffle i { display: block; border-radius: 2px; }
+
+        .grafic-cos.alt { height: 480px; }
+        .grafic-cos.radar { height: 430px; }
+
+        .llegenda-dialectes {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 4px 18px;
+            margin: 0 12px 12px;
+            padding: 0;
+            list-style: none;
+            font-family: var(--font-divertida);
+            font-size: 13px;
+        }
+        .llegenda-dialectes li { display: flex; align-items: center; gap: 6px; list-style: none; }
+        .clau-linia { display: inline-block; width: 18px; height: 3px; border-radius: 2px; }
+
+        /* La taula de les xifres i la de calor (K). */
+        .taula-desplacable { margin: 0 12px; overflow-x: auto; }
+        .taula-xifres {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 2px;
+            font-family: var(--font-divertida);
+            font-size: 13px;
+        }
+        .taula-xifres th, .taula-xifres td { padding: 6px 8px; text-align: center; }
+        .taula-xifres thead th { vertical-align: bottom; }
+        .taula-xifres thead small { display: block; font-size: 11px; font-weight: normal; }
+        .taula-xifres tbody th { text-align: left; white-space: nowrap; }
+        .taula-xifres td b { display: block; font-size: 15px; }
+        .taula-xifres td small { display: block; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .taula-ref tbody tr:nth-child(odd) > * { background-color: #ffe680; }
+        .taula-ref tbody tr.triada > * { background-color: #ff91ff; }
+        .taula-ref tbody tr.triada th::before { content: "▶ "; }
+        .taula-calor td { border-radius: 4px; }
+        .nota-taula { margin: 8px 12px 0; font-family: var(--font-divertida); font-size: 12px; text-align: center; }
+
+        .escala-calor { margin: 12px 12px 0; font-family: var(--font-divertida); font-size: 11px; }
+        .escala-calor .degradat { height: 10px; margin-top: 4px; border-radius: 5px; }
+        .escala-calor .marques { position: relative; height: 16px; }
+        .escala-calor .marques span { position: absolute; top: 2px; transform: translateX(-50%); white-space: nowrap; }
+        .escala-calor .marques span:first-child { transform: none; }
+        .escala-calor .marques span:last-child { transform: translateX(-100%); }
+
+        /* L: sis files (una per mesura) de quatre donuts petits. */
+        .graella { margin: 0 12px; font-family: var(--font-divertida); }
+        .graella .quadricula-4 { margin: 0; gap: 8px; }
+        .graella-capcalera { font-size: 12px; font-weight: bold; text-align: center; }
+        .fila-graella h4 { margin: 12px 0 4px; font-size: 13px; color: #d30505; text-align: left; }
+
+        /* M: una caixa per dialecte, com les de dalt de dades.html. */
+        .fitxes {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+            margin: 0 12px;
+        }
+        .fitxes .caixa-dades { min-width: 0; }
+        .fitxa-cerques { margin: 0 12px 8px; font-family: var(--font-divertida); font-size: 12px; text-align: center; }
+        .fitxa-fila { margin: 8px 12px; font-family: var(--font-divertida); font-size: 13px; }
+        .fitxa-linia { display: flex; justify-content: space-between; gap: 8px; }
+        .fitxa-fila small { display: block; margin-top: 2px; font-size: 11px; }
+        .barra-prima { height: 8px; margin-top: 3px; border-radius: 4px; overflow: hidden; }
+        .barra-prima > div { height: 100%; border-radius: 4px; }
+
+        /* N: sis gràfics d'evolució petits. */
+        .multiples {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 18px;
+            margin: 0 12px;
+        }
+        .multiples figure { margin: 0; }
+        .multiples figcaption { margin-bottom: 4px; font-family: var(--font-divertida); font-size: 13px; font-weight: bold; text-align: center; }
+        .multiples .mini-cos { height: 175px; }
+
+        .error-carrega { margin: 20px 12px; font-family: var(--font-divertida); font-size: 15px; text-align: center; }
+
+        /* Tema sobri: el mateix que fa css/sober.scss amb la resta de dades.html. */
+        [data-theme="sober"] .barra-controls {
+            background-color: var(--sober-panel-bg);
+            border-bottom: 1px solid var(--sober-border);
+        }
+        [data-theme="sober"] .pastilla {
+            border: 1px solid var(--sober-border);
+            background-color: var(--sober-panel-bg);
+            color: var(--sober-text);
+        }
+        [data-theme="sober"] .pastilla:hover { background-color: var(--sober-bg); }
+        [data-theme="sober"] .pastilla[aria-pressed="true"] {
+            border-color: var(--sober-header-bg);
+            background-color: var(--sober-header-bg);
+            color: #ffffff;
+        }
+        [data-theme="sober"] .barra-controls,
+        [data-theme="sober"] .index-opcions,
+        [data-theme="sober"] .titol-seccio,
+        [data-theme="sober"] .subtitol-seccio,
+        [data-theme="sober"] .opcio-nota,
+        [data-theme="sober"] .opcio-mesura,
+        [data-theme="sober"] .mini,
+        [data-theme="sober"] .mini-centre,
+        [data-theme="sober"] .barres-progres,
+        [data-theme="sober"] .llegenda-dialectes,
+        [data-theme="sober"] .taula-xifres,
+        [data-theme="sober"] .nota-taula,
+        [data-theme="sober"] .escala-calor,
+        [data-theme="sober"] .graella,
+        [data-theme="sober"] .fitxa-cerques,
+        [data-theme="sober"] .fitxa-fila,
+        [data-theme="sober"] .multiples figcaption,
+        [data-theme="sober"] .error-carrega {
+            font-family: var(--sober-font);
+        }
+        [data-theme="sober"] .index-opcions a,
+        [data-theme="sober"] .titol-seccio,
+        [data-theme="sober"] .fila-graella h4 {
+            color: var(--sober-accent);
+        }
+        [data-theme="sober"] .barra-progres { border: 1px solid var(--sober-border); }
+        [data-theme="sober"] .taula-ref tbody tr:nth-child(odd) > * { background-color: #f2f2f2; }
+        [data-theme="sober"] .taula-ref tbody tr.triada > * { background-color: var(--sober-bg); }
+
+        @media screen and (max-width: 900px) {
+            .multiples { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+
+        @media screen and (max-width: 750px) {
+            /* Al mòbil la barra fa tres o quatre línies: enganxada a dalt es
+               menjaria una cinquena part de la pantalla. */
+            .barra-controls { position: static; }
+            .opcio { scroll-margin-top: 0; }
+            .quadricula-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .graella .quadricula-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+            .fitxes { grid-template-columns: minmax(0, 1fr); }
+            .fila-progres { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
+            .barra-progres { grid-column: 1 / -1; grid-row: 2; }
+            .grafic-cos.alt { height: 520px; }
+            .grafic-cos.radar { height: 360px; }
+        }
+
+        @media screen and (max-width: 550px) {
+            .multiples { grid-template-columns: minmax(0, 1fr); }
+            .taula-calor td small { display: none; }
+            .taula-xifres { border-spacing: 1px; font-size: 12px; }
+            .taula-xifres th, .taula-xifres td { padding: 5px 3px; }
+            .taula-xifres td b { font-size: 13px; }
+            .taula-xifres tbody th { white-space: normal; }
+            .graella-capcalera { font-size: 10px; }
+            .mini-cos.petit { height: 64px; }
+            .mini-cos.petit .mini-centre { font-size: 10px; }
+            .comptadors .comptador { font-size: 22px; }
+        }
+    </style>
+</head>
+
+<body id="dades">
+
+    <main id="text_dades">
+
+        <div class="titol-pagina">Cobertura del diccionari: opcions de gràfic</div>
+        <p id="data_actualitzacio">Dades de l'actualització del <span id="data-actualitzacio">...</span> · cerques des del <span id="primer-dia">...</span></p>
+
+        <div class="grafic-caixa caixa-criteris">
+            <h3>Què és aquesta pàgina?</h3>
+            <div class="criteris-cos">
+                <p>Totes les maneres d'ensenyar la cobertura del diccionari que podríem posar a <a href="../dades.html">dades.html</a>, dibuixades amb les dades reals de <code>stats/estadistiques_rimador.json</code>. No surt al menú ni als cercadors: és per triar-ne una (o més d'una) i, després, es pot esborrar.</p>
+                <p>Les opcions de la A a la H ensenyen una sola mesura, la que triïs a la barra de sota, per als quatre dialectes. Les de la I a la N les ensenyen totes sis alhora. El botó de tema canvia entre el festiu i el sobri, perquè el que triem s'ha de veure bé en tots dos.</p>
+                <p class="avis">Compte en llegir-les: el nord-occidental només té <span id="cerques-nw">...</span> cerques i per això surt gairebé a zero a tot arreu, i el central hi suma les <span id="cerques-antigues">...</span> cerques d'abans que es pogués triar dialecte.</p>
+                <ul class="index-opcions" id="index-opcions"></ul>
+            </div>
+        </div>
+
+        <div class="barra-controls">
+            <div class="grup-control" id="control-mesura" role="group" aria-label="Mesura de les opcions A-H"><span>Mesura (A-H):</span></div>
+            <div class="grup-control" id="control-tema" role="group" aria-label="Tema">
+                <span>Tema:</span>
+                <button type="button" class="pastilla" data-tema="festiu" aria-pressed="true">Festiu</button>
+                <button type="button" class="pastilla" data-tema="sobri" aria-pressed="false">Sobri</button>
+            </div>
+        </div>
+
+        <div class="grafic-caixa">
+            <h3>Les xifres de cada mesura</h3>
+            <div class="taula-desplacable">
+                <table class="taula-xifres taula-ref" id="taula-xifres"></table>
+            </div>
+            <p class="nota-taula">La fila marcada és la mesura triada a la barra de dalt. Totes les opcions de sota dibuixen aquestes mateixes xifres.</p>
+        </div>
+
+        <p class="error-carrega" id="error-carrega" hidden></p>
+
+        <!-- ===================== Una mesura ===================== -->
+        <h2 class="titol-seccio">Una mesura, quatre dialectes</h2>
+        <p class="subtitol-seccio">La mesura és la que tries a la barra de dalt.</p>
+
+        <section class="grafic-caixa opcio" id="opcio-a" data-titol="Quatre donuts">
+            <h3>A · Quatre donuts</h3>
+            <p class="opcio-nota"><b>A favor:</b> s'entén d'una ullada i lliga amb els dos formatges que ja hi ha a dades.html.<br><b>En contra:</b> costa comparar els dialectes entre ells, i un tros tan petit com el del nord-occidental no es veu.</p>
+            <p class="opcio-mesura nom-mesura"></p>
+            <div class="quadricula-4" id="cos-a"></div>
+        </section>
+
+        <section class="grafic-caixa opcio" id="opcio-b" data-titol="Quatre velocímetres">
+            <h3>B · Quatre velocímetres</h3>
+            <p class="opcio-nota"><b>A favor:</b> fa gràcia i ocupa menys alçada que el donut.<br><b>En contra:</b> té els mateixos problemes que el donut, i encara és més decoratiu.</p>
+            <p class="opcio-mesura nom-mesura"></p>
+            <div class="quadricula-4" id="cos-b"></div>
+        </section>
+
+        <section class="grafic-caixa opcio" id="opcio-c" data-titol="Barres de progrés">
+            <h3>C · Barres de progrés</h3>
+            <p class="opcio-nota"><b>A favor:</b> és la manera més clara de dir «tant de tant», els dialectes es comparen de dalt a baix i és HTML, com les barres dels filtres.<br><b>En contra:</b> és la menys vistosa.</p>
+            <p class="opcio-mesura nom-mesura"></p>
+            <div class="barres-progres" id="cos-c"></div>
+        </section>
+
+        <section class="grafic-caixa opcio" id="opcio-d" data-titol="Columnes">
+            <h3>D · Columnes</h3>
+            <p class="opcio-nota"><b>A favor:</b> compara els quatre dialectes d'un cop d'ull i cada columna porta la xifra.<br><b>En contra:</b> no diu quant en falta, perquè l'eix s'atura al dialecte que més en té i no pas al 100%.</p>
+            <p class="opcio-mesura nom-mesura"></p>
+            <div class="grafic-cos" id="cos-d"></div>
+        </section>
+
+        <section class="grafic-caixa opcio" id="opcio-e" data-titol="Comptadors">
+            <h3>E · Comptadors</h3>
+            <p class="opcio-nota"><b>A favor:</b> és l'estil de la casa (els comptadors verds de dalt de tot) i dona la xifra exacta.<br><b>En contra:</b> no hi ha cap dibuix, o sigui que la comparació l'ha de fer qui ho llegeix.</p>
+            <p class="opcio-mesura nom-mesura"></p>
+            <div class="quadricula-4 comptadors" id="cos-e"></div>
+        </section>
+
+        <section class="grafic-caixa opcio" id="opcio-f" data-titol="Quadrícules de cent">
+            <h3>F · Quadrícules de cent</h3>
+            <p class="opcio-nota"><b>A favor:</b> cada quadradet és un 1%, i això ho entén tothom sense saber llegir gràfics.<br><b>En contra:</b> per sota de l'1% no s'hi veu res, i unes quantes mesures hi són.</p>
+            <p class="opcio-mesura nom-mesura"></p>
+            <div class="quadricula-4" id="cos-f"></div>
+        </section>
+
+        <section class="grafic-caixa opcio" id="opcio-g" data-titol="Àrea polar">
+            <h3>G · Àrea polar</h3>
+            <p class="opcio-nota"><b>A favor:</b> és vistós.<br><b>En contra:</b> enganya, perquè el que es veu és l'àrea i un valor doble fa una porció quatre vegades més grossa. I els valors petits desapareixen.</p>
+            <p class="opcio-mesura nom-mesura"></p>
+            <div class="grafic-cos" id="cos-g"></div>
+        </section>
+
+        <section class="grafic-caixa opcio" id="opcio-h" data-titol="Evolució dia a dia">
+            <h3>H · Evolució dia a dia</h3>
+            <p class="opcio-nota"><b>A favor:</b> ensenya com creix la cobertura des del primer dia, i dona un motiu per tornar a mirar la pàgina.<br><b>En contra:</b> el json ha de dur un número per dia i per dialecte (ara mateix, uns 60 kB més), i tret del central les línies van arran de terra.</p>
+            <p class="opcio-mesura nom-mesura"></p>
+            <div class="grafic-cos" id="cos-h"></div>
+        </section>
+
+        <!-- ===================== Totes les mesures ===================== -->
+        <h2 class="titol-seccio">Totes les mesures alhora</h2>
+        <p class="subtitol-seccio">Les sis mesures i els quatre dialectes de cop. Aquestes no fan cas de la mesura triada.</p>
+
+        <section class="grafic-caixa opcio" id="opcio-i" data-titol="Barres agrupades">
+            <h3>I · Barres agrupades</h3>
+            <p class="opcio-nota"><b>A favor:</b> totes les mesures i tots els dialectes en un sol gràfic.<br><b>En contra:</b> l'abast, que s'acosta al 80%, aixafa la resta, que van de l'1% al 30%.</p>
+            <div class="grafic-cos alt" id="cos-i"></div>
+        </section>
+
+        <section class="grafic-caixa opcio" id="opcio-j" data-titol="Teranyina">
+            <h3>J · Teranyina (radar)</h3>
+            <p class="opcio-nota"><b>A favor:</b> cada dialecte fa una figura i es veu de seguida quin la té més grossa.<br><b>En contra:</b> és dels més difícils de llegir, i amb mesures tan desiguals la figura la fa l'abast.</p>
+            <div class="grafic-cos radar" id="cos-j"></div>
+        </section>
+
+        <section class="grafic-caixa opcio" id="opcio-k" data-titol="Taula de calor">
+            <h3>K · Taula de calor</h3>
+            <p class="opcio-nota"><b>A favor:</b> totes les xifres a la vista, i el color ajuda a trobar on hi ha forats.<br><b>En contra:</b> és una taula: si el que volem és un dibuix, no ho és.</p>
+            <div class="taula-desplacable">
+                <table class="taula-xifres taula-calor" id="cos-k"></table>
+            </div>
+            <div class="escala-calor" id="escala-k"></div>
+        </section>
+
+        <section class="grafic-caixa opcio" id="opcio-l" data-titol="Graella de donuts">
+            <h3>L · Graella de donuts</h3>
+            <p class="opcio-nota"><b>A favor:</b> és, al peu de la lletra, «quatre gràfics de cada cosa».<br><b>En contra:</b> vint-i-quatre donuts són molts per a una pàgina que ja és llarga.</p>
+            <div class="graella" id="cos-l"></div>
+        </section>
+
+        <section class="grafic-caixa opcio" id="opcio-m" data-titol="Una fitxa per dialecte">
+            <h3>M · Una fitxa per dialecte</h3>
+            <p class="opcio-nota"><b>A favor:</b> cada dialecte té la seva caixa, com les tres de dalt de dades.html, i s'hi llegeix tot.<br><b>En contra:</b> per comparar dialectes s'ha d'anar saltant de caixa en caixa.</p>
+            <div class="fitxes" id="cos-m"></div>
+        </section>
+
+        <section class="grafic-caixa opcio" id="opcio-n" data-titol="Evolució de totes les mesures">
+            <h3>N · Evolució de totes les mesures</h3>
+            <p class="opcio-nota"><b>A favor:</b> les sis mesures i com creixen, l'una al costat de l'altra.<br><b>En contra:</b> sis gràfics de línies són molts, i al json li costa el mateix que la H.</p>
+            <ul class="llegenda-dialectes" id="llegenda-n"></ul>
+            <div class="multiples" id="cos-n"></div>
+        </section>
+
+        <!-- ===================== Explicacions ===================== -->
+        <div class="grafic-caixa caixa-criteris">
+            <h3>Què vol dir cada mesura?</h3>
+            <div class="criteris-cos" id="explicacions"></div>
+        </div>
+
+    </main>
+
+    <script>
+    'use strict';
+
+    // Els noms i l'ordre són els de la tira de dialectes (DIALECTES a
+    // js/components.js). Aquesta pàgina no carrega el components.js, que hi
+    // pintaria la capçalera i el peu, i per això es repeteixen aquí.
+    const DIALECTES = [
+        { codi: 'ca', nom: 'Central' },
+        { codi: 'nw', nom: 'Nord-occidental' },
+        { codi: 'va', nom: 'Valencià' },
+        { codi: 'ba', nom: 'Balear' }
+    ];
+
+    // Les sis mesures de cobertura_del_diccionari() a stats/stats.py.
+    const MESURES = [
+        {
+            clau: 'paraules', curt: 'Paraules', nom: 'Paraules cercades', fet: 'cercades', resta: 'per cercar',
+            explica: 'Paraules diferents que algú ha cercat, de totes les del diccionari d\'aquell dialecte. Compta cada forma: «canto», «cantes» i «cantàvem» són tres paraules.'
+        },
+        {
+            clau: 'lemes', curt: 'Lemes', nom: 'Lemes cercats', fet: 'cercats', resta: 'per cercar',
+            explica: 'El mateix, però comptant famílies: si algú ha cercat «cantàvem», el lema «cantar» ja hi compta.'
+        },
+        {
+            clau: 'rimes_consonants', curt: 'Rimes consonants', nom: 'Rimes consonants trobades', fet: 'trobades', resta: 'per trobar',
+            explica: 'De les rimes consonants que tenen dues paraules o més, quantes han sortit en alguna cerca en consonant. Les rimes d\'una sola paraula no hi compten: són nàufragues, i tenen la seva mesura.'
+        },
+        {
+            clau: 'rimes_assonants', curt: 'Rimes assonants', nom: 'Rimes assonants trobades', fet: 'trobades', resta: 'per trobar',
+            explica: 'El mateix, amb les rimes assonants i les cerques en assonant.'
+        },
+        {
+            clau: 'naufragues', curt: 'Nàufragues', nom: 'Nàufragues cercades', fet: 'cercades', resta: 'per cercar',
+            explica: 'Paraules sense cap rima consonant que algú ha cercat en consonant. Són les mateixes llistes que fa servir el top de nàufragues.'
+        },
+        {
+            clau: 'abast', curt: 'Abast', nom: 'Abast de les cerques', fet: 'a l\'abast', resta: 'fora de l\'abast',
+            explica: 'Paraules que han pogut sortir com a resultat: les que rimen en consonant amb alguna paraula cercada en consonant. No té en compte els filtres (síl·labes, noms propis...), o sigui que és un sostre i no pas el que s\'ha vist de debò. Per això és tan alt: amb una sola cerca acabada en -ar ja hi entren milers d\'infinitius.'
+        }
+    ];
+
+    // Un color per dialecte, el mateix a totes les opcions. Han passat el
+    // validador de paletes: es distingeixen amb daltonisme (protanopia i
+    // deuteranopia), també quan totes quatre línies es creuen, i fan més de 3:1
+    // de contrast sobre el fons de les caixes (#ffffcc en festiu, #ffffff en
+    // sobri). El vermell i el blau del festiu són els dels gràfics de dades.html.
+    const PALETA = {
+        festiu: { ca: '#d30505', nw: '#0055ff', va: '#b87800', ba: '#c000a0' },
+        sobri: { ca: '#aa0000', nw: '#2f5d9e', va: '#8a6a00', ba: '#8e2a7a' }
+    };
+    const FONS_CAIXA = { festiu: '#ffffcc', sobri: '#ffffff' };
+    // La taula de calor és de magnitud i no d'identitat: va d'un sol to.
+    const RAMPA_CALOR = { festiu: '#d30505', sobri: '#4d4d4d' };
+    const COLOR_TEXT = '#222222';
+
+    let cobertura = null;
+    let mesuraTriada = 'rimes_consonants';
+    const graficsMesura = [];
+    const graficsTotes = [];
+
+    // ---------------------------------------------------------- utilitats
+
+    const esSober = () => document.documentElement.getAttribute('data-theme') === 'sober';
+    const tema = () => (esSober() ? 'sobri' : 'festiu');
+    const colorDe = codi => PALETA[tema()][codi];
+    const mesuraDe = clau => MESURES.find(m => m.clau === clau);
+
+    function rgbDe(hex) {
+        const n = parseInt(hex.slice(1), 16);
+        return [n >> 16, (n >> 8) & 255, n & 255];
+    }
+
+    function ambAlfa(hex, alfa) {
+        const [r, g, b] = rgbDe(hex);
+        return `rgba(${r}, ${g}, ${b}, ${alfa})`;
+    }
+
+    // De "a" a "b": 0 és "a" i 1 és "b". Torna un color sòlid, i no pas un
+    // rgba, perquè se'n pugui calcular el contrast.
+    function barrejar(a, b, t) {
+        const ca = rgbDe(a), cb = rgbDe(b);
+        return '#' + ca.map((v, i) => Math.round(v + (cb[i] - v) * t).toString(16).padStart(2, '0')).join('');
+    }
+
+    function luminancia(hex) {
+        const [r, g, b] = rgbDe(hex).map(c => {
+            const v = c / 255;
+            return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+
+    // Blanc o fosc, el que es llegeixi millor damunt d'aquest fons.
+    function textPerAlFons(hex) {
+        const l = luminancia(hex);
+        return (1.05 / (l + 0.05)) > ((l + 0.05) / (luminancia(COLOR_TEXT) + 0.05)) ? '#ffffff' : COLOR_TEXT;
+    }
+
+    // El que queda per fer: el mateix color, molt clar.
+    const pista = codi => ambAlfa(colorDe(codi), 0.16);
+
+    // 533291 -> "533.291"
+    function formatarNombre(n) {
+        return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+
+    // "21,6%", i per sota de l'1% amb dues xifres significatives ("0,93%",
+    // "0,015%"): si no, la meitat dels dialectes sortirien a "0%".
+    function formatarPct(p) {
+        if (!p) return '0%';
+        const opcions = p >= 1 ? { maximumFractionDigits: 1 } : { maximumSignificantDigits: 2 };
+        return `${p.toLocaleString('ca-ES', opcions)}%`;
+    }
+
+    function valorDe(codi, clau) {
+        const m = cobertura.dialectes[codi][clau];
+        return { fet: m.fet, total: m.total, pct: m.total ? 100 * m.fet / m.total : 0, evolucio: m.evolucio };
+    }
+
+    const fetDeTotal = v => `${formatarNombre(v.fet)} de ${formatarNombre(v.total)}`;
+
+    function resum(clau) {
+        return `${mesuraDe(clau).nom}: ` + DIALECTES.map(d => `${d.nom} ${formatarPct(valorDe(d.codi, clau).pct)}`).join(', ');
+    }
+
+    function element(etiqueta, classe, text) {
+        const el = document.createElement(etiqueta);
+        if (classe) el.className = classe;
+        if (text !== undefined) el.textContent = text;
+        return el;
+    }
+
+    function buidar(id) {
+        const el = document.getElementById(id);
+        el.replaceChildren();
+        return el;
+    }
+
+    function canvasA(id, etiqueta) {
+        const canvas = element('canvas');
+        canvas.setAttribute('role', 'img');
+        canvas.setAttribute('aria-label', etiqueta);
+        buidar(id).append(canvas);
+        return canvas;
+    }
+
+    function nouGrafic(llista, canvas, config) {
+        const grafic = new Chart(canvas, config);
+        llista.push(grafic);
+        return grafic;
+    }
+
+    function destruir(llista) {
+        while (llista.length) llista.pop().destroy();
+    }
+
+    function opcionsBase(extra) {
+        return { responsive: true, maintainAspectRatio: false, ...extra };
+    }
+
+    // A les línies, la clau de la llegenda i del tooltip és una ratlleta del
+    // color de la línia, i no pas un quadrat. Es fan a mà perquè, amb
+    // usePointStyle, Chart.js hi posa el color de la vora del punt, i a la
+    // teranyina aquesta vora és la del fons (l'anella que separa el punt de les
+    // línies): la clau sortia invisible.
+    const llegendaDeLinies = {
+        usePointStyle: true,
+        generateLabels: chart => chart.data.datasets.map((dataset, i) => ({
+            text: dataset.label,
+            datasetIndex: i,
+            hidden: !chart.isDatasetVisible(i),
+            pointStyle: 'line',
+            strokeStyle: dataset.borderColor,
+            fillStyle: dataset.borderColor,
+            lineWidth: 3,
+            fontColor: Chart.defaults.color
+        }))
+    };
+    const tooltipDeLinia = {
+        usePointStyle: true,
+        callbacks: {
+            labelPointStyle: () => ({ pointStyle: 'line', rotation: 0 }),
+            labelColor: ctx => ({ borderColor: ctx.dataset.borderColor, backgroundColor: ctx.dataset.borderColor, borderWidth: 3 })
+        }
+    };
+
+    // La xifra a la punta de cada columna (opció D). Chart.js no en posa sense
+    // plugin, i un de quatre ratlles no val un fitxer més.
+    const etiquetesDeValor = {
+        id: 'etiquetesDeValor',
+        afterDatasetsDraw(chart, args, opcions) {
+            const { ctx } = chart;
+            ctx.save();
+            ctx.font = `bold 13px ${Chart.defaults.font.family}`;
+            ctx.fillStyle = COLOR_TEXT;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            chart.data.datasets.forEach((dataset, i) => {
+                chart.getDatasetMeta(i).data.forEach((barra, j) => {
+                    ctx.fillText(opcions.format(dataset.data[j]), barra.x, barra.y - 5);
+                });
+            });
+            ctx.restore();
+        }
+    };
+
+    // ---------------------------------------------------------- una mesura
+
+    // Un donut petit d'un dialecte: sencer (A), mig (B) o petit i sense
+    // rètols (L). Es dibuixa quan ja és a la pàgina, que Chart.js necessita
+    // saber quant fa la caixa.
+    function miniDonut(llista, contenidor, codi, clau, variant) {
+        const m = mesuraDe(clau);
+        const v = valorDe(codi, clau);
+        const nom = DIALECTES.find(d => d.codi === codi).nom;
+        const color = colorDe(codi);
+
+        const figura = element('figure', 'mini');
+        if (variant !== 'petit') figura.append(element('figcaption', null, nom));
+        const cos = element('div', `mini-cos ${variant}`);
+        const canvas = element('canvas');
+        canvas.setAttribute('role', 'img');
+        canvas.setAttribute('aria-label', `${nom}, ${m.nom.toLowerCase()}: ${formatarPct(v.pct)} (${fetDeTotal(v)})`);
+        cos.append(canvas, element('div', 'mini-centre', formatarPct(v.pct)));
+        figura.append(cos);
+        if (variant !== 'petit') figura.append(element('p', 'mini-peu', fetDeTotal(v)));
+        contenidor.append(figura);
+
+        nouGrafic(llista, canvas, {
+            type: 'doughnut',
+            data: {
+                labels: [m.fet, m.resta],
+                datasets: [{
+                    data: [v.fet, v.total - v.fet],
+                    backgroundColor: [color, pista(codi)],
+                    borderWidth: 0,
+                    hoverOffset: 0
+                }]
+            },
+            options: opcionsBase({
+                cutout: variant === 'petit' ? '62%' : '68%',
+                circumference: variant === 'mig' ? 180 : 360,
+                rotation: variant === 'mig' ? -90 : 0,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { callbacks: { label: ctx => ` ${formatarNombre(ctx.raw)} ${ctx.label}` } }
+                }
+            })
+        });
+    }
+
+    function pintarDonuts(id, variant) {
+        const contenidor = buidar(id);
+        DIALECTES.forEach(({ codi }) => miniDonut(graficsMesura, contenidor, codi, mesuraTriada, variant));
+    }
+
+    function pintarBarresProgres() {
+        const contenidor = buidar('cos-c');
+        DIALECTES.forEach(({ codi, nom }) => {
+            const v = valorDe(codi, mesuraTriada);
+            const fila = element('div', 'fila-progres');
+
+            const barra = element('div', 'barra-progres');
+            barra.setAttribute('role', 'img');
+            barra.setAttribute('aria-label', `${nom}: ${formatarPct(v.pct)} (${fetDeTotal(v)})`);
+            barra.title = `${nom}: ${formatarPct(v.pct)}`;
+            const omplert = element('div');
+            // Una cosa trobada no pot semblar zero: com a mínim, una ratlleta.
+            omplert.style.width = v.fet > 0 ? `max(3px, ${v.pct}%)` : '0';
+            omplert.style.backgroundColor = colorDe(codi);
+            barra.append(omplert);
+
+            const xifra = element('span', 'xifra-progres');
+            xifra.append(element('b', null, formatarPct(v.pct)), document.createTextNode(` · ${fetDeTotal(v)}`));
+
+            fila.append(element('span', 'nom-progres', nom), barra, xifra);
+            contenidor.append(fila);
+        });
+    }
+
+    function pintarColumnes() {
+        const valors = DIALECTES.map(d => valorDe(d.codi, mesuraTriada));
+        nouGrafic(graficsMesura, canvasA('cos-d', resum(mesuraTriada)), {
+            type: 'bar',
+            data: {
+                labels: DIALECTES.map(d => d.nom),
+                datasets: [{
+                    data: valors.map(v => v.pct),
+                    backgroundColor: DIALECTES.map(d => colorDe(d.codi)),
+                    borderRadius: 4,
+                    maxBarThickness: 24
+                }]
+            },
+            options: opcionsBase({
+                layout: { padding: { top: 24 } },
+                scales: {
+                    y: { beginAtZero: true, ticks: { callback: valor => formatarPct(valor) } },
+                    x: { grid: { display: false } }
+                },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { callbacks: { label: ctx => ` ${formatarPct(ctx.raw)} · ${fetDeTotal(valors[ctx.dataIndex])}` } },
+                    etiquetesDeValor: { format: formatarPct }
+                }
+            }),
+            plugins: [etiquetesDeValor]
+        });
+    }
+
+    function pintarComptadors() {
+        const contenidor = buidar('cos-e');
+        DIALECTES.forEach(({ codi, nom }) => {
+            const v = valorDe(codi, mesuraTriada);
+            const comptador = element('p', 'comptador');
+            comptador.append(
+                document.createTextNode(formatarPct(v.pct)),
+                element('small', null, nom),
+                element('small', null, fetDeTotal(v))
+            );
+            contenidor.append(comptador);
+        });
+    }
+
+    function pintarQuadricules() {
+        const contenidor = buidar('cos-f');
+        DIALECTES.forEach(({ codi, nom }) => {
+            const v = valorDe(codi, mesuraTriada);
+            const color = colorDe(codi);
+            const fons = pista(codi);
+
+            const figura = element('figure', 'mini');
+            figura.append(element('figcaption', null, nom));
+            const graella = element('div', 'waffle');
+            graella.setAttribute('role', 'img');
+            graella.setAttribute('aria-label', `${nom}: ${formatarPct(v.pct)} (${fetDeTotal(v)})`);
+            graella.title = `${nom}: ${formatarPct(v.pct)}`;
+
+            // S'omple de baix a dalt i d'esquerra a dreta, com un got. El
+            // quadradet on cau la xifra s'omple només en part.
+            for (let fila = 0; fila < 10; fila++) {
+                for (let columna = 0; columna < 10; columna++) {
+                    const index = (9 - fila) * 10 + columna;
+                    const omple = Math.max(0, Math.min(1, v.pct - index));
+                    const quadradet = element('i');
+                    quadradet.style.background = omple >= 1 ? color
+                        : omple <= 0 ? fons
+                        : `linear-gradient(to right, ${color} ${omple * 100}%, ${fons} ${omple * 100}%)`;
+                    graella.append(quadradet);
+                }
+            }
+            figura.append(graella, element('p', 'mini-peu', `${formatarPct(v.pct)} · ${fetDeTotal(v)}`));
+            contenidor.append(figura);
+        });
+    }
+
+    function pintarPolar() {
+        const valors = DIALECTES.map(d => valorDe(d.codi, mesuraTriada));
+        nouGrafic(graficsMesura, canvasA('cos-g', resum(mesuraTriada)), {
+            type: 'polarArea',
+            data: {
+                labels: DIALECTES.map(d => d.nom),
+                datasets: [{
+                    data: valors.map(v => v.pct),
+                    backgroundColor: DIALECTES.map(d => ambAlfa(colorDe(d.codi), 0.8)),
+                    borderColor: FONS_CAIXA[tema()],
+                    borderWidth: 2
+                }]
+            },
+            options: opcionsBase({
+                // Les xifres de l'eix, per sobre dels trossos i amb un fons
+                // que les deixi llegir: si no, el tros gran les tapa.
+                scales: { r: { beginAtZero: true, ticks: { callback: valor => formatarPct(valor), z: 1, backdropColor: ambAlfa(FONS_CAIXA[tema()], 0.8) } } },
+                plugins: {
+                    legend: { position: 'bottom', labels: { usePointStyle: true, pointStyle: 'rectRounded' } },
+                    tooltip: { callbacks: { label: ctx => ` ${formatarPct(ctx.raw)} · ${fetDeTotal(valors[ctx.dataIndex])}` } }
+                }
+            })
+        });
+    }
+
+    // H i N: el percentatge acumulat de cada dia, un dialecte per línia.
+    function configEvolucio(clau, ambLlegenda) {
+        return {
+            type: 'line',
+            data: {
+                labels: cobertura.dies,
+                datasets: DIALECTES.map(({ codi, nom }) => {
+                    const v = valorDe(codi, clau);
+                    return {
+                        label: nom,
+                        data: v.evolucio.map(n => (v.total ? 100 * n / v.total : 0)),
+                        fets: v.evolucio,
+                        total: v.total,
+                        borderColor: colorDe(codi),
+                        backgroundColor: colorDe(codi),
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        pointHoverRadius: 4,
+                        pointHoverBorderWidth: 2,
+                        pointHoverBorderColor: FONS_CAIXA[tema()],
+                        tension: 0
+                    };
+                })
+            },
+            options: opcionsBase({
+                interaction: { mode: 'index', intersect: false },
+                scales: {
+                    y: { beginAtZero: true, ticks: { callback: valor => formatarPct(valor), maxTicksLimit: 6 } },
+                    x: { ticks: { maxTicksLimit: ambLlegenda ? 10 : 5, maxRotation: 0 } }
+                },
+                plugins: {
+                    legend: { display: ambLlegenda, labels: llegendaDeLinies },
+                    tooltip: {
+                        ...tooltipDeLinia,
+                        callbacks: {
+                            ...tooltipDeLinia.callbacks,
+                            label: ctx => ` ${ctx.dataset.label}: ${formatarPct(ctx.raw)} (${formatarNombre(ctx.dataset.fets[ctx.dataIndex])} de ${formatarNombre(ctx.dataset.total)})`
+                        }
+                    }
+                }
+            })
+        };
+    }
+
+    function pintarEvolucio() {
+        nouGrafic(graficsMesura, canvasA('cos-h', `Evolució. ${resum(mesuraTriada)}`), configEvolucio(mesuraTriada, true));
+    }
+
+    function pintarUnaMesura() {
+        destruir(graficsMesura);
+        const m = mesuraDe(mesuraTriada);
+        document.querySelectorAll('.nom-mesura').forEach(el => { el.textContent = m.nom; });
+        pintarDonuts('cos-a', 'sencer');
+        pintarDonuts('cos-b', 'mig');
+        pintarBarresProgres();
+        pintarColumnes();
+        pintarComptadors();
+        pintarQuadricules();
+        pintarPolar();
+        pintarEvolucio();
+    }
+
+    // ---------------------------------------------------------- totes les mesures
+
+    function tooltipDeMesures(ctx) {
+        const v = valorDe(DIALECTES[ctx.datasetIndex].codi, MESURES[ctx.dataIndex].clau);
+        return ` ${ctx.dataset.label}: ${formatarPct(v.pct)} (${fetDeTotal(v)})`;
+    }
+
+    function pintarBarresAgrupades() {
+        nouGrafic(graficsTotes, canvasA('cos-i', 'Totes les mesures de tots els dialectes en barres agrupades'), {
+            type: 'bar',
+            data: {
+                labels: MESURES.map(m => m.curt),
+                datasets: DIALECTES.map(({ codi, nom }) => ({
+                    label: nom,
+                    data: MESURES.map(m => valorDe(codi, m.clau).pct),
+                    backgroundColor: colorDe(codi),
+                    borderRadius: 4,
+                    maxBarThickness: 14,
+                    categoryPercentage: 0.8,
+                    barPercentage: 0.88
+                }))
+            },
+            options: opcionsBase({
+                indexAxis: 'y',
+                scales: {
+                    x: { beginAtZero: true, ticks: { callback: valor => formatarPct(valor) } },
+                    y: { grid: { display: false } }
+                },
+                plugins: {
+                    legend: { position: 'top', labels: { usePointStyle: true, pointStyle: 'rectRounded' } },
+                    tooltip: { callbacks: { label: tooltipDeMesures } }
+                }
+            })
+        });
+    }
+
+    function pintarRadar() {
+        nouGrafic(graficsTotes, canvasA('cos-j', 'Totes les mesures de tots els dialectes en una teranyina'), {
+            type: 'radar',
+            data: {
+                labels: MESURES.map(m => m.curt),
+                datasets: DIALECTES.map(({ codi, nom }) => ({
+                    label: nom,
+                    data: MESURES.map(m => valorDe(codi, m.clau).pct),
+                    borderColor: colorDe(codi),
+                    backgroundColor: ambAlfa(colorDe(codi), 0.1),
+                    borderWidth: 2,
+                    pointRadius: 4,
+                    pointBackgroundColor: colorDe(codi),
+                    pointBorderColor: FONS_CAIXA[tema()],
+                    pointBorderWidth: 2
+                }))
+            },
+            options: opcionsBase({
+                scales: { r: { beginAtZero: true, ticks: { callback: valor => formatarPct(valor), backdropColor: 'transparent' } } },
+                plugins: {
+                    legend: { position: 'top', labels: llegendaDeLinies },
+                    tooltip: { ...tooltipDeLinia, callbacks: { ...tooltipDeLinia.callbacks, label: tooltipDeMesures } }
+                }
+            })
+        });
+    }
+
+    // Arrel quadrada: amb una escala lineal, de l'1% al 30% tot sortiria del
+    // mateix groc i només l'abast es veuria fosc.
+    const intensitat = p => Math.sqrt(Math.max(0, Math.min(100, p)) / 100);
+    const colorDeCalor = t => barrejar(FONS_CAIXA[tema()], RAMPA_CALOR[tema()], 0.06 + 0.84 * t);
+
+    function pintarCalor() {
+        const taula = buidar('cos-k');
+        const capcalera = element('thead');
+        const filaCap = element('tr');
+        filaCap.append(element('th'));
+        DIALECTES.forEach(({ nom }) => filaCap.append(element('th', null, nom)));
+        capcalera.append(filaCap);
+
+        const cos = element('tbody');
+        MESURES.forEach(m => {
+            const fila = element('tr');
+            fila.append(element('th', null, m.curt));
+            DIALECTES.forEach(({ codi, nom }) => {
+                const v = valorDe(codi, m.clau);
+                const fons = colorDeCalor(intensitat(v.pct));
+                const cella = element('td');
+                cella.style.backgroundColor = fons;
+                cella.style.color = textPerAlFons(fons);
+                cella.title = `${nom}, ${m.nom.toLowerCase()}: ${formatarPct(v.pct)}`;
+                cella.append(element('b', null, formatarPct(v.pct)), element('small', null, fetDeTotal(v)));
+                fila.append(cella);
+            });
+            cos.append(fila);
+        });
+        taula.append(capcalera, cos);
+
+        const escala = buidar('escala-k');
+        const degradat = element('div', 'degradat');
+        degradat.style.background = `linear-gradient(to right, ${[0, 0.25, 0.5, 0.75, 1].map(t => `${colorDeCalor(t)} ${t * 100}%`).join(', ')})`;
+        const marques = element('div', 'marques');
+        [0, 1, 5, 10, 25, 50, 100].forEach(p => {
+            const marca = element('span', null, formatarPct(p));
+            marca.style.left = `${intensitat(p) * 100}%`;
+            marques.append(marca);
+        });
+        escala.append(document.createTextNode('Com més fosc, més cobert. L\'escala va per l\'arrel quadrada perquè els valors petits no quedin tots iguals:'), degradat, marques);
+    }
+
+    function pintarGraella() {
+        const contenidor = buidar('cos-l');
+        const capcalera = element('div', 'quadricula-4 graella-capcalera');
+        DIALECTES.forEach(({ nom }) => capcalera.append(element('span', null, nom)));
+        contenidor.append(capcalera);
+        MESURES.forEach(m => {
+            const fila = element('div', 'fila-graella');
+            const quatre = element('div', 'quadricula-4');
+            fila.append(element('h4', null, m.nom), quatre);
+            contenidor.append(fila);
+            DIALECTES.forEach(({ codi }) => miniDonut(graficsTotes, quatre, codi, m.clau, 'petit'));
+        });
+    }
+
+    function pintarFitxes() {
+        const contenidor = buidar('cos-m');
+        DIALECTES.forEach(({ codi, nom }) => {
+            const caixa = element('div', 'caixa-dades');
+            caixa.append(
+                element('h3', null, nom),
+                element('p', 'fitxa-cerques', `${formatarNombre(cobertura.dialectes[codi].cerques)} cerques`)
+            );
+            MESURES.forEach(m => {
+                const v = valorDe(codi, m.clau);
+                const fila = element('div', 'fitxa-fila');
+                const linia = element('div', 'fitxa-linia');
+                linia.append(element('span', null, m.nom), element('b', null, formatarPct(v.pct)));
+                const barra = element('div', 'barra-prima');
+                barra.style.backgroundColor = pista(codi);
+                const omplert = element('div');
+                omplert.style.width = v.fet > 0 ? `max(3px, ${v.pct}%)` : '0';
+                omplert.style.backgroundColor = colorDe(codi);
+                barra.append(omplert);
+                fila.append(linia, barra, element('small', null, fetDeTotal(v)));
+                caixa.append(fila);
+            });
+            contenidor.append(caixa);
+        });
+    }
+
+    function pintarMultiples() {
+        const llegenda = buidar('llegenda-n');
+        DIALECTES.forEach(({ codi, nom }) => {
+            const item = element('li');
+            const clau = element('i', 'clau-linia');
+            clau.style.backgroundColor = colorDe(codi);
+            item.append(clau, document.createTextNode(nom));
+            llegenda.append(item);
+        });
+
+        const contenidor = buidar('cos-n');
+        MESURES.forEach(m => {
+            const figura = element('figure');
+            const cos = element('div', 'mini-cos');
+            const canvas = element('canvas');
+            canvas.setAttribute('role', 'img');
+            canvas.setAttribute('aria-label', `Evolució. ${resum(m.clau)}`);
+            cos.append(canvas);
+            figura.append(element('figcaption', null, m.nom), cos);
+            contenidor.append(figura);
+            nouGrafic(graficsTotes, canvas, configEvolucio(m.clau, false));
+        });
+    }
+
+    function pintarTotes() {
+        destruir(graficsTotes);
+        pintarBarresAgrupades();
+        pintarRadar();
+        pintarCalor();
+        pintarGraella();
+        pintarFitxes();
+        pintarMultiples();
+    }
+
+    // ---------------------------------------------------------- la resta
+
+    function pintarTaula() {
+        const taula = buidar('taula-xifres');
+        const capcalera = element('thead');
+        const filaCap = element('tr');
+        filaCap.append(element('th', null, 'Mesura'));
+        DIALECTES.forEach(({ codi, nom }) => {
+            const th = element('th', null, nom);
+            th.append(element('small', null, `${formatarNombre(cobertura.dialectes[codi].cerques)} cerques`));
+            filaCap.append(th);
+        });
+        capcalera.append(filaCap);
+
+        const cos = element('tbody');
+        MESURES.forEach(m => {
+            const fila = element('tr');
+            if (m.clau === mesuraTriada) fila.className = 'triada';
+            fila.append(element('th', null, m.nom));
+            DIALECTES.forEach(({ codi }) => {
+                const v = valorDe(codi, m.clau);
+                const cella = element('td');
+                cella.append(element('b', null, formatarPct(v.pct)), element('small', null, fetDeTotal(v)));
+                fila.append(cella);
+            });
+            cos.append(fila);
+        });
+        taula.append(capcalera, cos);
+    }
+
+    function pintarExplicacions() {
+        const contenidor = buidar('explicacions');
+        MESURES.forEach(m => contenidor.append(element('h4', null, m.nom), element('p', null, m.explica)));
+        contenidor.append(
+            element('h4', null, 'Quin és el diccionari de cada dialecte?'),
+            element('p', null, 'El de tothom més el seu apèndix, les paraules que només es diuen allà: el mateix que fan servir les llistes i les nàufragues (llistes/fonts.py). Per això cada dialecte té un total diferent.'),
+            element('h4', null, 'I les cerques d\'abans dels dialectes?'),
+            element('p', null, 'Compten com a central, que era l\'únic que hi havia. El central en surt una mica inflat, i el nord-occidental, amb tan poques cerques, gairebé buit.')
+        );
+    }
+
+    function pintarIndex() {
+        const llista = buidar('index-opcions');
+        document.querySelectorAll('.opcio').forEach(seccio => {
+            const item = element('li');
+            const enllac = element('a', null, `${seccio.id.slice(-1).toUpperCase()} · ${seccio.dataset.titol}`);
+            enllac.href = `#${seccio.id}`;
+            item.append(enllac);
+            llista.append(item);
+        });
+    }
+
+    function pintarTot() {
+        if (!cobertura) return;
+        // La mateixa font que els gràfics de dades.html (vegeu carregarEstadistiques
+        // a js/script_dades.js): el canvas no hereta el CSS.
+        Chart.defaults.font.family = getComputedStyle(document.documentElement).getPropertyValue('--font-transcripcio').trim();
+        pintarTaula();
+        pintarUnaMesura();
+        pintarTotes();
+    }
+
+    function triarMesura(clau) {
+        mesuraTriada = clau;
+        document.querySelectorAll('#control-mesura .pastilla').forEach(boto => {
+            boto.setAttribute('aria-pressed', String(boto.dataset.clau === clau));
+        });
+        if (!cobertura) return;
+        pintarTaula();
+        pintarUnaMesura();
+    }
+
+    // Només canvia aquesta pàgina: no toca el tema desat de la resta del lloc.
+    function aplicarTema(nom) {
+        if (nom === 'sobri') document.documentElement.setAttribute('data-theme', 'sober');
+        else document.documentElement.removeAttribute('data-theme');
+        document.querySelectorAll('#control-tema .pastilla').forEach(boto => {
+            boto.setAttribute('aria-pressed', String(boto.dataset.tema === nom));
+        });
+    }
+
+    function prepararControls() {
+        const grup = document.getElementById('control-mesura');
+        MESURES.forEach(m => {
+            const boto = element('button', 'pastilla', m.curt);
+            boto.type = 'button';
+            boto.dataset.clau = m.clau;
+            boto.setAttribute('aria-pressed', String(m.clau === mesuraTriada));
+            boto.addEventListener('click', () => triarMesura(m.clau));
+            grup.append(boto);
+        });
+        document.querySelectorAll('#control-tema .pastilla').forEach(boto => {
+            boto.addEventListener('click', () => {
+                aplicarTema(boto.dataset.tema);
+                pintarTot();
+            });
+        });
+    }
+
+    async function carregar() {
+        let temaDesat = null;
+        try { temaDesat = localStorage.getItem('rimadorTheme'); } catch (e) { /* sense localStorage, festiu */ }
+        aplicarTema(temaDesat === 'sober' ? 'sobri' : 'festiu');
+        prepararControls();
+        pintarIndex();
+        pintarExplicacions();
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) Chart.defaults.animation = false;
+
+        try {
+            const resposta = await fetch(`estadistiques_rimador.json?t=${Date.now()}`, { cache: 'no-store' });
+            if (!resposta.ok) throw new Error(`el servidor ha tornat un ${resposta.status}`);
+            const dades = await resposta.json();
+            if (!dades.cobertura) throw new Error('el json encara no té la cobertura: cal tornar a executar stats/stats.py');
+            cobertura = dades.cobertura;
+
+            document.getElementById('data-actualitzacio').textContent = dades.actualitzacio;
+            document.getElementById('primer-dia').textContent = cobertura.dies[0] || '?';
+            document.getElementById('cerques-nw').textContent = formatarNombre(cobertura.dialectes.nw.cerques);
+            const triadesCentral = (dades.sempre.recompte_dialecte || {}).ca || 0;
+            document.getElementById('cerques-antigues').textContent = formatarNombre(cobertura.dialectes.ca.cerques - triadesCentral);
+
+            pintarTot();
+        } catch (error) {
+            const avis = document.getElementById('error-carrega');
+            avis.textContent = `No s'han pogut carregar les dades (${error.message}).`;
+            avis.hidden = false;
+        }
+    }
+
+    carregar();
+    </script>
+</body>
+</html>
