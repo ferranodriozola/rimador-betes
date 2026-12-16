@@ -1,0 +1,191 @@
+@use "variables" as *;
+
+/*
+    La pàgina de privacitat (privacitat.html).
+
+    Va dins del mateix plafó cian que nosaltres.html i dialectes.html
+    (#text_presentació, vegeu nosaltres.scss), però és un text per consultar,
+    amb apartats, llistes i una taula: va alineat a l'esquerra i amb menys aire
+    entre paràgrafs, que centrat i amb 30 px entre l'un i l'altre no hi ha qui
+    hi trobi res.
+
+    Tot penja de #privacitat, l'id del <body>, perquè no toqui cap de les altres
+    pàgines que fan servir el plafó. I per això mateix ha de dur els seus propis
+    @media de sota: amb dos id al davant, aquestes regles guanyen les dels
+    @media de nosaltres.scss, que només en porten un.
+*/
+
+#privacitat #text_presentació {
+    text-align: left;
+}
+
+#privacitat #text_presentació h2 {
+    font-family: var(--font-divertida);
+    font-size: 1.3em;
+    font-weight: bold;
+    color: $vermell-principal;
+    margin: 36px 70px 8px;
+}
+
+#privacitat #text_presentació p,
+#privacitat #text_presentació ul {
+    margin: 12px 70px;
+    line-height: 1.5;
+    font-size: 17px;
+}
+
+#privacitat #text_presentació ul {
+    padding-left: 1.3em;
+}
+
+#privacitat #text_presentació li {
+    margin: 4px 0;
+}
+
+#privacitat #text_presentació code {
+    font-size: 0.85em;
+    background-color: rgba($blanc, 0.6);
+    padding: 1px 4px;
+    border-radius: 3px;
+    overflow-wrap: anywhere;
+}
+
+#privacitat #text_presentació .nota {
+    font-size: 14px;
+    color: $gris-606;
+}
+
+/*  La taula del que es desa al navegador. En un mòbil no hi cap: es desplaça
+    ella sola de costat, i la pàgina no.  */
+#privacitat .taula-desplacable {
+    margin: 12px 70px;
+    overflow-x: auto;
+}
+
+#privacitat table {
+    width: 100%;
+    border-collapse: collapse;
+    background-color: rgba($blanc, 0.5);
+    font-size: 15px;
+    line-height: 1.4;
+}
+
+#privacitat th,
+#privacitat td {
+    border: 1px solid rgba($negre, 0.25);
+    padding: 8px 10px;
+    text-align: left;
+    vertical-align: top;
+}
+
+#privacitat th {
+    background-color: rgba($blanc, 0.8);
+    font-family: var(--font-divertida);
+}
+
+/*  La caixa per oposar-se al registre de cerques (vegeu js/privacitat.js). Va
+    en blanc i amb la vora de punts perquè és l'única cosa de la pàgina que
+    es pot tocar.  */
+#privacitat .caixa-oposicio {
+    margin: 24px 70px;
+    padding: 6px 0 14px;
+    background-color: $blanc;
+    border: 2px dashed $magenta;
+    border-radius: 10px;
+    text-align: center;
+}
+
+#privacitat .caixa-oposicio h3 {
+    font-family: var(--font-divertida);
+    font-size: 1.1em;
+    margin: 12px 20px 0;
+}
+
+#privacitat #text_presentació .caixa-oposicio p {
+    margin: 12px 20px;
+}
+
+#privacitat .caixa-oposicio .submit-button {
+    margin: 4px 0 8px;
+}
+
+/*  El js/privacitat.js amaga i ensenya les peces de la caixa amb l'atribut
+    hidden, però el .submit-button (formulari-error.scss) porta un display:
+    inline-block que hi passa per sobre: sense això, sortien els dos botons
+    alhora.  */
+#privacitat .caixa-oposicio [hidden] {
+    display: none;
+}
+
+
+/* Tema sober */
+
+[data-theme="sober"] #privacitat #text_presentació h2 {
+    font-family: var(--sober-font);
+    color: var(--sober-accent);
+}
+
+[data-theme="sober"] #privacitat #text_presentació .nota {
+    color: var(--sober-muted);
+}
+
+[data-theme="sober"] #privacitat .caixa-oposicio {
+    background-color: var(--sober-panel-bg);
+    border-color: var(--sober-border);
+}
+
+[data-theme="sober"] #privacitat .caixa-oposicio h3,
+[data-theme="sober"] #privacitat th {
+    font-family: var(--sober-font);
+}
+
+[data-theme="sober"] #privacitat th,
+[data-theme="sober"] #privacitat td {
+    border-color: var(--sober-border);
+}
+
+
+/* Adaptat telèfons (els mateixos talls que nosaltres.scss) */
+
+@media screen and (max-width: 750px) {
+    #privacitat #text_presentació h2 {
+        margin-left: 20px;
+        margin-right: 20px;
+    }
+    #privacitat #text_presentació p,
+    #privacitat #text_presentació ul {
+        margin-left: 20px;
+        margin-right: 20px;
+        font-size: 15px;
+    }
+    #privacitat .taula-desplacable,
+    #privacitat .caixa-oposicio {
+        margin-left: 20px;
+        margin-right: 20px;
+    }
+}
+
+@media screen and (max-width: 550px) {
+    #privacitat #text_presentació h2 {
+        margin-left: 5px;
+        margin-right: 5px;
+        font-size: 1.15em;
+    }
+    #privacitat #text_presentació p,
+    #privacitat #text_presentació ul {
+        margin-left: 5px;
+        margin-right: 5px;
+        font-size: 14px;
+    }
+    #privacitat .taula-desplacable,
+    #privacitat .caixa-oposicio {
+        margin-left: 0;
+        margin-right: 0;
+    }
+    #privacitat table {
+        font-size: 13px;
+    }
+    #privacitat #text_presentació td code {
+        font-size: 0.8em;
+    }
+}

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<!--
+    PROPOSTA DE POLÍTICA DE PRIVACITAT (8/11/2026). ENCARA NO ES POT PUBLICAR.
+
+    Descriu el web tal com quedarà quan s'hagin fet uns canvis que encara no
+    hi són. Abans de publicar-la, tot això ha de ser veritat:
+
+      1. registrarCerca() i registrarTrampa() de js/script.js no envien res si
+         hi ha la marca d'oposició (CLAU_OPOSICIO de js/privacitat.js), i cap
+         de les dues no crea l'identificador si hi és. Mentre no ho facin, el
+         botó de "No registris les meves cerques" només esborra l'identificador,
+         i la cerca següent en torna a crear un.
+      2. El joc ja no envia rimador_usuari_id (paquetDe a
+         joc/js/classificacio.js). PRIMER s'ha de canviar l'Apps Script del joc,
+         que ara rebutja les puntuacions sense usuari, i tornar-lo a desplegar;
+         i treure "Usuari" de les COLUMNES de compilar_classificacio.py.
+      3. L'identificador caduca als 13 mesos de quan es va crear (la data hi va
+         a dins: usr_<Date.now() en base 36>_...) i no s'allarga amb l'ús.
+      4. Un activador de l'Apps Script de les cerques buida l'Usuari de les
+         files de més de 25 mesos (la resta de la fila es queda) i esborra les
+         de Trampes de més de 90 dies. Abans, stats.py ha de saber què fer amb
+         les files sense usuari: ara les comptaria totes com una sola persona.
+      5. Hi ha un termini decidit per als missatges del formulari (aquí diu un
+         any).
+      6. Responsables: l'RGPD demana identificar qui ho és. Valoreu si hi poseu
+         els cognoms.
+      7. GitHub, Google, Formspree i Cloudflare surten a la llista del Data
+         Privacy Framework (dataprivacyframework.gov). Si el formulari de
+         Formspree té el reCAPTCHA activat, s'ha de dir a l'apartat del
+         formulari, i si la bústia on arriba hola@rimador.cat és de Gmail,
+         Google també rep els correus.
+      8. Enllaços cap aquí: al peu de totes les pàgines (js/components.js), al
+         joc (joc/index.html no té peu), sota el formulari d'error.html i a
+         dades.html.
+-->
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" id="themeColor" content="#FF91FF">
+    <meta name="robots" content="index, follow">
+
+    <title>Privacitat – les dades al Rimador.cat</title>
+    <meta name="description" content="Quines dades recull el Rimador.cat, per a què les fem servir, qui més les veu i com pots desactivar el registre de cerques o demanar-nos que les esborrem.">
+    <meta name="author" content="Marc i Ferran">
+    <link rel="canonical" href="https://rimador.cat/privacitat.html">
+
+    <link rel="icon" type="image/webp" href="assets/R.webp">
+    <link rel="apple-touch-icon" sizes="192x192" href="assets/icon-192.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Rimador">
+    <!-- Chrome dispara el beforeinstallprompt mentre encara s'analitza l'HTML: aqui es captura, que el instal-lar.js va amb defer i arriba tard. -->
+    <script>window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__rimadorPrompt=e;});</script>
+    <link rel="manifest" href="manifest.json">
+    <script src="dist/js/registrar-sw.min.js?v=dev" defer></script>
+    <script src="dist/js/instal-lar.min.js?v=dev" defer></script>
+
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://rimador.cat/privacitat.html">
+    <meta property="og:title" content="El Rimador.cat - Privacitat">
+    <meta property="og:description" content="El primer cercador funcional de rimes en català segons la fonètica.">
+    <meta property="og:image" content="https://rimador.cat/assets/R.webp">
+    <meta property="og:locale" content="ca_ES">
+    <meta property="og:site_name" content="El Rimador.cat">
+
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="El Rimador.cat - Privacitat">
+    <meta name="twitter:description" content="El primer cercador funcional de rimes en català segons la fonètica.">
+    <meta name="twitter:image" content="https://rimador.cat/assets/R.webp">
+
+    <link rel="stylesheet" href="dist/css/styles.min.css?v=dev">
+    <script src="dist/js/components.min.js?v=dev" defer></script>
+    <script src="dist/js/menu.min.js?v=dev" defer></script>
+    <script src="dist/js/script.min.js?v=dev" defer></script>
+    <script src="dist/js/privacitat.min.js?v=dev" defer></script>
+</head>
+
+<body id="privacitat">
+
+    <header id="header">
+        <!-- components.js -->
+    </header>
+
+    <div id="separador_rosa1">
+        <!-- components.js -->
+    </div>
+
+    <div id="text_presentació">
+        <div class="titol-pagina">Privacitat</div>
+
+        <h2>En poques paraules</h2>
+        <ul>
+            <li>No fem servir galetes (<i>cookies</i>), ni publicitat, ni cap eina d'analítica d'altres empreses.</li>
+            <li>Comptem les cerques per fer les estadístiques de la pàgina <a href="dades.html">Dades</a>. Per això el navegador desa un identificador a l'atzar, que no diu res de tu. <a href="#desactivar">Ho pots desactivar</a>.</li>
+            <li>Al <a href="joc/">joc</a>, el sobrenom que triïs surt publicat a la classificació amb els teus punts.</li>
+            <li>Si ens escrius, el teu correu només el fem servir per respondre't.</li>
+            <li>No venem ni cedim cap dada, i ens pots demanar que esborrem les teves quan vulguis.</li>
+        </ul>
+
+        <h2>Qui en som els responsables</h2>
+        <!-- PENDENT (6): els cognoms, si els hi voleu posar. -->
+        <p>El Rimador.cat és un projecte personal i gratuït d'en Marc i en Ferran, que som els responsables de les dades que s'hi recullen. Per a qualsevol cosa que tingui a veure amb les teves dades, escriu-nos a <a href="mailto:hola@rimador.cat">hola@rimador.cat</a>.</p>
+
+        <h2>Les cerques</h2>
+        <p>Cada vegada que fas una cerca, el navegador ens envia:</p>
+        <ul>
+            <li>la paraula que has cercat i la terminació amb què rima (o que no l'hem trobada al diccionari);</li>
+            <li>la categoria gramatical de la paraula;</li>
+            <li>les opcions que has triat: el tipus de rima, les síl·labes, com ha de començar i si hi vols noms propis i plurals;</li>
+            <li>el dialecte;</li>
+            <li>el dia i l'hora;</li>
+            <li>un identificador a l'atzar del teu navegador.</li>
+        </ul>
+        <p><strong>Per a què.</strong> Per fer les estadístiques que publiquem a la pàgina <a href="dades.html">Dades</a> (les paraules i les rimes més cercades, quanta gent fa servir el web i a quines hores) i per descobrir les paraules que la gent busca i que no tenim al diccionari, que és una de les maneres que tenim de millorar-lo.</p>
+        <!-- PENDENT (2) i (3): que el joc no enviï l'identificador i que caduqui als 13 mesos. -->
+        <p><strong>L'identificador</strong> és un codi fet a l'atzar, com ara <code>usr_mh3k9x2a_8f2qd</code>, que el navegador crea la primera vegada que cerques. No conté cap dada teva. Serveix perquè una cerca que repeteixes deu vegades compti com una de sola i per saber quanta gent diferent fa servir el web. No el fem servir per a res més ni el creuem amb cap altra dada. Caduca als 13 mesos: llavors el navegador en crea un de nou, que no té cap relació amb l'anterior.</p>
+        <p><strong>Base legal.</strong> El nostre interès legítim a saber com es fa servir el web per millorar-lo (art. 6.1.f del RGPD). Segons l'Agència Espanyola de Protecció de Dades, aquesta mena de mesura d'audiència no necessita el teu consentiment si les dades només són per a qui fa el web, no es creuen amb res més i només se'n publiquen recomptes, que és el cas. Per això no et mostrem cap bàner, però t'hi pots oposar quan vulguis aquí sota.</p>
+        <!-- PENDENT (4): l'activador que buida els identificadors de més de 25 mesos. -->
+        <p><strong>Quant de temps.</strong> Al cap de 25 mesos esborrem l'identificador de cada cerca. Ens en quedem la resta (la paraula, les opcions i el dia), però ja no hi ha manera de saber de quin navegador venia. Els recomptes que publiquem tampoc no porten res que permeti saber de qui són.</p>
+
+        <!-- La caixa l'omple js/privacitat.js, segons el que hi hagi desat en
+             aquest navegador. Sense JavaScript el cercador no funciona i no
+             s'envia cap cerca, o sigui que no hi ha res a desactivar. -->
+        <section class="caixa-oposicio" id="desactivar" aria-labelledby="titol-desactivar">
+            <h3 id="titol-desactivar">Les teves cerques, en aquest navegador</h3>
+            <p id="oposicio-estat" role="status" aria-live="polite">
+                Sense JavaScript el cercador no funciona i, per tant, no ens envia cap cerca.
+            </p>
+            <p id="oposicio-identificador" hidden>
+                <code id="oposicio-codi"></code>
+            </p>
+            <button type="button" class="submit-button" id="boto-oposicio" hidden><span>No registris les meves cerques</span></button>
+            <button type="button" class="submit-button" id="boto-reactivar" hidden><span>Torna-les a registrar</span></button>
+            <p id="oposicio-esborrar" hidden>
+                Les cerques que ja ens han arribat no s'esborren soles. Si vols que les esborrem,
+                <a id="oposicio-correu" href="mailto:hola@rimador.cat">envia'ns aquest identificador</a>.
+            </p>
+            <p class="nota">Només val per a aquest navegador: si fas servir el mòbil i l'ordinador, ho has de fer als dos. I si n'esborres les dades, es torna a activar.</p>
+        </section>
+
+        <h2>El joc</h2>
+        <p>Quan acabes una partida amb algun punt, el joc ens envia el sobrenom, els punts, la modalitat (paraula del dia o il·limitada), la dificultat, la durada de la partida, el dialecte, la paraula i el dia.</p>
+        <p><strong>Per a què.</strong> Per fer la classificació i les estadístiques de «Com t'ha anat».</p>
+        <p><strong>Què es publica.</strong> A la classificació hi surten el sobrenom, els punts, la paraula, el dialecte i el dia, i ho pot veure tothom. Per això et recomanem que triïs un sobrenom que no sigui el teu nom real. Si tens menys de 14 anys, no hi posis res que permeti saber qui ets.</p>
+        <p><strong>Base legal.</strong> La classificació forma part del joc que tries fer servir (art. 6.1.b del RGPD).</p>
+        <p><strong>Quant de temps.</strong> Mentre hi hagi classificació. Si vols que esborrem les teves puntuacions, escriu-nos amb el sobrenom.</p>
+        <p>Els rècords, les partides del dia i els ajustos del joc només es desen al teu navegador i no ens arriben.</p>
+
+        <h2>El formulari d'errors i el correu</h2>
+        <!-- PENDENT (7): el reCAPTCHA de Formspree, si està activat. -->
+        <p>Si ens escrius des del <a href="error.html">formulari d'errors</a>, rebem el que hi posis i, si l'hi deixes, el teu correu. El formulari l'envia Formspree, una empresa dels Estats Units: en enviar-lo passes per una pàgina seva, que té la seva pròpia política de privacitat. Els correus que ens escrius a <a href="mailto:hola@rimador.cat">hola@rimador.cat</a> passen per Cloudflare, que ens els fa arribar a la nostra bústia.</p>
+        <p><strong>Per a què.</strong> Per corregir el que ens dius i, si ens has deixat el correu, respondre't.</p>
+        <p><strong>Base legal.</strong> El teu consentiment, que ens dones en enviar-nos el missatge (art. 6.1.a del RGPD).</p>
+        <!-- PENDENT (5): el termini. -->
+        <p><strong>Quant de temps.</strong> El que calgui per resoldre-ho, i com a molt un any.</p>
+
+        <h2>Els visitants automàtics</h2>
+        <!-- PENDENT (4): l'esborrat de Trampes als 90 dies. -->
+        <p>Si algú obre el cercador amb una adreça que encara porta el marcador sense omplir (<code>?q={search_term_string}</code>), cosa que només fan els robots, no cerquem res i apuntem el que el navegador diu de si mateix: quin navegador és i si està automatitzat, els idiomes, la zona horària, la mida de la pantalla i de la finestra, quants nuclis i connectors té, la pàgina d'on ve, l'adreça que ha obert, l'hora del seu rellotge i l'identificador. Ho fem per detectar els usos automatitzats del web (interès legítim, art. 6.1.f del RGPD), i ho esborrem al cap de 90 dies.</p>
+
+        <h2>Qui més hi té accés</h2>
+        <p>No venem ni cedim les dades a ningú. Sí que fem servir aquests serveis, que les tracten perquè el web funcioni:</p>
+        <ul>
+            <li><strong>GitHub</strong>, que allotja el web. Com qualsevol servidor, rep l'adreça IP de qui obre una pàgina i la pot guardar per seguretat.</li>
+            <li><strong>Google</strong>, on hi ha els fulls de càlcul que guarden les cerques i les puntuacions. També rep la teva adreça IP quan el navegador hi envia una cerca o una puntuació.</li>
+            <li><strong>Formspree</strong>, que envia el formulari d'errors.</li>
+            <li><strong>Cloudflare</strong>, per on passa el correu hola@rimador.cat.</li>
+        </ul>
+        <!-- PENDENT (7): comprovar el Data Privacy Framework de les quatre. -->
+        <p>Totes quatre són empreses dels Estats Units i poden tractar les dades allà, amb les garanties que l'RGPD demana per a aquestes transferències (el Marc de Privacitat de Dades entre la UE i els EUA, o clàusules contractuals tipus).</p>
+
+        <h2>Què desem al teu navegador</h2>
+        <p>No fem servir galetes. Sí que desem algunes coses a la memòria del navegador (el <i>localStorage</i>, l'IndexedDB i la memòria cau de l'aplicació), que és una tecnologia semblant. Tot el que hi ha en aquesta taula, menys l'identificador, serveix perquè el web funcioni o per recordar el que has triat tu, i per això no cal demanar-te permís. L'identificador és el de les estadístiques que expliquem més amunt.</p>
+        <div class="taula-desplacable">
+            <table>
+                <thead>
+                    <tr><th scope="col">Què</th><th scope="col">Per a què</th><th scope="col">Quant dura</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>rimador_<wbr>usuari_<wbr>id</code></td>
+                        <td>L'identificador a l'atzar de les estadístiques de cerques</td>
+                        <td>13 mesos</td>
+                    </tr>
+                    <tr>
+                        <td><code>rimador.<wbr>cerques.<wbr>pendents.<wbr>v1</code><br><code>rimador.<wbr>joc.<wbr>pendents.<wbr>v1</code></td>
+                        <td>Les cerques i les puntuacions que esperen que tornis a tenir connexió</td>
+                        <td>Fins que s'envien</td>
+                    </tr>
+                    <tr>
+                        <td><code>rimador.<wbr>cerques.<wbr>oposicio.<wbr>v1</code></td>
+                        <td>Recordar que no vols que registrem les teves cerques</td>
+                        <td>Fins que tornis a activar el registre</td>
+                    </tr>
+                    <tr>
+                        <td><code>rimadorDialecte</code><br><code>rimadorTheme</code></td>
+                        <td>El dialecte i l'aspecte del web que has triat</td>
+                        <td>Fins que esborris les dades del navegador</td>
+                    </tr>
+                    <tr>
+                        <td><code>rimador_<wbr>actualitzacio_<wbr>v3</code><br><code>rimador_<wbr>baner_<wbr>tancat</code><br><code>rimador_<wbr>instal_<wbr>descartat</code><br><code>rimador_<wbr>instal_<wbr>vista</code></td>
+                        <td>Recordar els avisos que ja has tancat</td>
+                        <td>Fins que esborris les dades del navegador</td>
+                    </tr>
+                    <tr>
+                        <td><code>rimador.<wbr>joc.<wbr>sobrenom.<wbr>v1</code><br><code>rimador.<wbr>joc.<wbr>records.<wbr>v2</code><br><code>rimador.<wbr>joc.<wbr>diaria.<wbr>v2</code><br><code>rimador.<wbr>joc.<wbr>freestyle.<wbr>v3</code></td>
+                        <td>El teu sobrenom, els rècords, les partides del dia i els ajustos del joc</td>
+                        <td>Fins que esborris les dades del navegador</td>
+                    </tr>
+                    <tr>
+                        <td><code>rimadorVersions</code><br><code>rimador.<wbr>joc.<wbr>versions.<wbr>v1</code><br><code>rimador.<wbr>joc.<wbr>diaries-manuals.<wbr>v1</code><br><code>rimadorDB</code> i la memòria cau</td>
+                        <td>Una còpia del diccionari i de les dades del joc, perquè tot vagi més de pressa i funcioni sense connexió</td>
+                        <td>Fins que n'hi ha una versió nova</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2>Els teus drets</h2>
+        <p>Ens pots demanar que et diguem quines dades tenim teves, que les corregim, que les esborrem, que en limitem l'ús o que te les donem en un format que puguis endur-te, i també et pots oposar que les fem servir. Escriu-nos a <a href="mailto:hola@rimador.cat">hola@rimador.cat</a>.</p>
+        <p>Com que no sabem qui ets, per trobar les teves cerques ens cal l'identificador del teu navegador (el tens <a href="#desactivar">més amunt</a>), i per trobar les teves puntuacions, el sobrenom.</p>
+        <p>Si creus que no hem tractat bé les teves dades, pots presentar una reclamació a l'<a href="https://www.aepd.es/" target="_blank" rel="noopener noreferrer">Agència Espanyola de Protecció de Dades</a>.</p>
+
+        <h2>Si canviem res</h2>
+        <p>Si un dia canviem què recollim o per a què ho fem, ho explicarem en aquesta pàgina.</p>
+        <p class="nota">Última actualització: novembre del 2026.</p>
+
+        <p id="arimar">
+            <a href="index.html">
+                A rimar!
+            </a>
+        </p>
+
+    </div>
+
+<footer id="footer">
+<!-- components.js -->
+</footer>
+
+</body>
+</html>
