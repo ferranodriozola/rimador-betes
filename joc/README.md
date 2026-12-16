@@ -598,7 +598,8 @@ valor de treball: el desplegament el substitueix.
 
 Funciona igual que el registre de cerques de la web: el navegador envia la
 puntuació a un Google Apps Script, que l'apunta a un full de càlcul; un script de
-Python llegeix el full publicat en CSV i en fa el rànquing que es veu al joc.
+Python demana el full a l'Apps Script amb una clau i en fa el rànquing que es veu
+al joc.
 
 **El nom es tria ABANS de la partida, i només el primer cop.** A la pantalla on
 tries dificultat i rellotge hi ha un bloc «Qui juga»: si el joc encara no sap com
@@ -630,7 +631,9 @@ Fitxers:
 joc/js/classificacio.js                  enviar la puntuació + llegir el rànquing
 joc/eines/apps_script_classificacio.gs   codi per enganxar a Google Apps Script
 joc/eines/compilar_classificacio.py      full CSV -> joc/dades/classificacio.json
+                                                 i stats/estadistiques_joc.json
 joc/dades/classificacio.json             el rànquing que mostra el joc
+stats/estadistiques_joc.json             les partides per dia i per hora (dades.html)
 ```
 
 ### Posar-la en marxa (un sol cop)
@@ -655,8 +658,10 @@ joc/dades/classificacio.json             el rànquing que mostra el joc
 2. Extensions → Apps Script → enganxa-hi `eines/apps_script_classificacio.gs`.
    Desplega'l com a aplicació web (accés: qualsevol) i copia l'URL `/exec`.
 3. Posa aquell URL a `URL_ENVIAMENT` de `joc/js/classificacio.js`.
-4. Publica el full en CSV (Fitxer → Comparteix → Publica a la web → CSV) i posa
-   aquell URL a `URL_FULL_CSV` de `joc/eines/compilar_classificacio.py`.
+4. Posa el mateix URL a `URL_APPS_SCRIPT` de `joc/eines/compilar_classificacio.py`.
+5. **No publiquis el full al web**: lliga sobrenoms amb identificadors d'usuari.
+   Crea una clau llarga i desa-la a Configuració del projecte → Propietats de
+   l'script (`CLAU_LECTURA`) i als secrets de GitHub (`CLAU_LECTURA_FULLS`).
 
 > El compilador no perd les files velles: les que no duguin `DataPartida` o
 > `Dialecte` es donen per centrals i pel dia que van arribar.
@@ -696,6 +701,11 @@ les dues pestanyes de la pantalla de classificació: la d'**Il·limitat** només
 ensenya les modalitats `illimitat|…`, i la de **Paraula del dia**, les altres
 dues taules. Les estadístiques no es veuen enlloc d'allà: són per a la pantalla
 de final (vegeu més avall).
+
+A més, escriu `stats/estadistiques_joc.json`, que no és del joc sinó de la
+pàgina d'estadístiques del lloc (`dades.html`): les partides de cada modalitat
+dels darrers 30 dies i el percentatge de partides de cada mitja hora. Va en un
+fitxer a part perquè el joc no s'hagi de baixar uns números que no fa servir.
 
 ### Les estadístiques de la pantalla de final
 
@@ -769,7 +779,7 @@ joc/
     classificacio.json    el rànquing publicat
   eines/
     generar_dades.py            diccionari + rima -> dades/
-    compilar_classificacio.py   full CSV -> classificacio.json
+    compilar_classificacio.py   full CSV -> classificacio.json (i stats/estadistiques_joc.json)
     apps_script_classificacio.gs  backend per a Google Apps Script
 ```
 
@@ -837,8 +847,7 @@ al full `joc.min.css`, i les `@font-face` a `../../joc/fonts/`. No hi ha res mé
   hi hagués d'abans dels dialectes es migren al central el primer cop que s'obre
   el joc.
 - **La classificació** s'envia sola en acabar qualsevol partida amb almenys una
-  rima; la validació de veritat (les paraules vetades, la desduplicació) la fa el
-  compilador de Python.
+  rima; la desduplicació la fa el compilador de Python.
 - **Els rellotges de l'il·limitat** són 30 s, 1 min i 2 min. Abans eren 45 s,
   1 min 30 s i 3 min; una modalitat que no sigui cap de les tres d'ara es titula
   amb els segons i prou.

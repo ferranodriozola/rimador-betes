@@ -1328,12 +1328,12 @@ Aquí és on es decideix de debò què es publica. Necessita `pandas`:
 python joc/eines/compilar_classificacio.py
 ```
 
-1. Llegeix el full publicat en CSV.
+1. Demana el full al seu Apps Script amb la clau `CLAU_LECTURA_FULLS` (vegeu
+   `stats/llegir_full.py`).
 2. **Es planta si falten les columnes de sempre**, però **no si falten les noves**
    (`DataPartida`, `Dialecte`): les files d'abans dels dialectes es donen per
    centrals i pel dia que van arribar, i no es perden.
-3. **Revalida els sobrenoms** i aplica la llista `PARAULES_VETADES`, comparant
-   sense accents i en minúscules.
+3. **Treu les files amb el sobrenom en blanc.**
 4. **Desdupla per persona**: la clau és l'`usr_…` si hi és, i si no el sobrenom
    sense accents. De cada persona i modalitat, només la millor puntuació, i si
    n'hi ha dues d'empatades, **la més nova** (canviar-se el sobrenom a la
@@ -1764,7 +1764,7 @@ el `display` i, sense això, guanyarien i les pantalles amagades es veurien.
 | `dialectes_col/<codi>/apendix/` | les paraules pròpies del dialecte | tu |
 | `dades/classificacio.json` | el rànquing publicat | `.github/workflows/dades_nocturnes.yml` (automàtic) |
 | `eines/generar_dades.py` | diccionari + rima → `dades/` | tu |
-| `eines/compilar_classificacio.py` | full CSV → `classificacio.json` | tu |
+| `eines/compilar_classificacio.py` | full CSV → `classificacio.json` i `stats/estadistiques_joc.json` (gràfics de `dades.html`) | tu |
 | `eines/apps_script_classificacio.gs` | codi que viu a Google, no aquí | tu |
 
 ---
@@ -1779,7 +1779,7 @@ que arriben **perden el dialecte i el dia de la partida**.
 El codi que corre a Google és una **còpia** enganxada a mà, no el fitxer del
 repositori, i la que hi ha desplegada és d'abans que existissin ni la
 `DataPartida` ni el `Dialecte`: escriu vuit valors en un ordre fix. Es veu al
-full publicat, que ara mateix diu això:
+full, que ara mateix diu això:
 
 ```
 Data | Sobrenom | Mode | Dificultat | Segons | Punts | Paraula | Usuari | Dialecte

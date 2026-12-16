@@ -2,8 +2,8 @@
 //
 // Funciona igual que el registre de cerques de la web (js/registre.js): el
 // navegador fa un POST "no-cors" a un Google Apps Script, que apunta la fila a un
-// full de calcul. Despres, joc/eines/compilar_classificacio.py llegeix el full
-// publicat en CSV, en fa el rànquing i escriu joc/dades/classificacio.json, que
+// full de calcul. Despres, joc/eines/compilar_classificacio.py demana el full
+// amb una clau, en fa el rànquing i escriu joc/dades/classificacio.json, que
 // es el que es veu a la pantalla de classificacio.
 
 import { ahir } from './magatzem.js?v=dev';
@@ -85,9 +85,6 @@ export function validarSobrenom(text, { ocupats, elMeu } = {}) {
     //     return { ok: false, motiu: `Ja hi ha un «${net}» a la classificació. Tria'n un altre.` };
     // }
 
-    // La validacio de debo (les paraules vetades, la desduplicacio) la fa
-    // joc/eines/compilar_classificacio.py: aixo d'aqui nomes es per dir-ho de
-    // seguida a qui escriu, i no es cap garantia de res.
     return { ok: true, sobrenom: net };
 }
 
