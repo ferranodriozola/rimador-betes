@@ -158,7 +158,8 @@ jobs:
           #
           # El freestyle/js hi ha de ser sí o sí: importa mòduls del joc, i si els
           # demanés amb un altre ?v= el navegador en carregaria una segona còpia.
-          find joc/js freestyle/js -type f -name "*.js" -exec sed -i -E "/^[[:space:]]*\/\//!s/(\.js\?v=)[^']*/\1$NOVA_VERSIO/g" {} +
+          # El "ls" és perquè es pugui publicar una branca que encara no el té.
+          find joc/js $(ls -d freestyle/js 2>/dev/null) -type f -name "*.js" -exec sed -i -E "/^[[:space:]]*\/\//!s/(\.js\?v=)[^']*/\1$NOVA_VERSIO/g" {} +
 
           # Això NO es comiteja: el paquet es puja tal com és a l'arbre de
           # treball (upload-pages-artifact amb path '.'). Vegeu el pas anterior.
@@ -296,7 +297,7 @@ jobs:
                      dialectes_col/ca/apendix/internat/col_3_ca.apendix.idx.txt \
                      dist/css/styles.min.css \
                      dist/css/joc.min.css \
-                     dist/css/freestyle.min.css \
+                     $([ ! -d freestyle ] || echo dist/css/freestyle.min.css) \
                      dist/js/script.min.js \
                      sitemap.xml \
                      robots.txt; do

@@ -36,6 +36,19 @@ gulp.task('styles-joc', function () {
         .pipe(gulp.dest('dist/css'));
 });
 
+// CSS del freestyle. Full a part, que el freestyle/index.html carrega despres
+// del joc.min.css.
+gulp.task('styles-freestyle', function () {
+    return gulp.src('freestyle/css/freestyle.scss', { allowEmpty: true })
+        .pipe(sourcemaps.init())
+        .pipe(sass().on('error', sass.logError))
+        .pipe(gulp.dest('dist/css'))
+        .pipe(cleanCSS())
+        .pipe(rename({ suffix: '.min' }))
+        .pipe(sourcemaps.write('.'))
+        .pipe(gulp.dest('dist/css'));
+});
+
 // JS 
 gulp.task('scripts', function () {
     return gulp.src('js/**/*.js', { allowEmpty: true }) 
@@ -47,13 +60,14 @@ gulp.task('scripts', function () {
         .pipe(gulp.dest('dist/js'));  
 });
 
-gulp.task('build', gulp.series('styles', 'styles-joc', 'scripts'));
+gulp.task('build', gulp.series('styles', 'styles-joc', 'styles-freestyle', 'scripts'));
 
 gulp.task('watch', function () {
     // El _variables.scss el comparteixen els dos fulls: tocar-lo ha de refer
     // tots dos, i per aixo surt a les dues vigilancies.
     gulp.watch('css/**/*.scss', gulp.series('styles', 'styles-joc'));
     gulp.watch('joc/css/*.scss', gulp.series('styles-joc'));
+    gulp.watch('freestyle/css/*.scss', gulp.series('styles-freestyle'));
     gulp.watch('js/**/*.js', gulp.series('scripts'));
 });
 
