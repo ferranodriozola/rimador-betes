@@ -677,6 +677,12 @@ const CAMPANES = {
     musicbox: { ratios: [1, 2, 3.01, 4.16, 5.43], amps: [1, 0.3, 0.42, 0.16, 0.2], t60: 1.5, fall: 0.5 },
     vibes: { ratios: [1, 3.93, 9.56], amps: [1, 0.32, 0.1], t60: 2.1, fall: 0.42 },
     kalimba: { ratios: [1, 5.9, 11.2], amps: [1, 0.26, 0.07], t60: 0.8, fall: 0.34 },
+    // Barra de fusta rebaixada: el primer sobreto a dues octaves i l'altre cap al 10e
+    // harmonic [47]. La fusta s'apaga de pressa i els aguts encara mes [J].
+    marimba: { ratios: [1, 4, 10], amps: [1, 0.22, 0.05], t60: 0.9, fall: 0.3 },
+    // Barra d'acer sense rebaixar, o sigui la barra lliure de `bell` [48], amb menys
+    // sobretons i mes llarga [J].
+    glock: { ratios: [1, 2.756, 5.404, 8.933], amps: [1, 0.4, 0.22, 0.08], t60: 2.6, fall: 0.55 },
 };
 
 function bell(p, midi, hard, sr, rng) {
@@ -801,6 +807,7 @@ function subtractive(p, midi, hard, sr) {
     const {
         length = 1.2, cutoff = 380, envAmount = 2400, envTau = 0.13, res = 0.25,
         attack = 0.003, detune = 0.004, sub2 = 0.5, sustain = 0.6, decay = 0.9, square = 0,
+        envAttack = 0,
     } = p;
     const f = mtof(midi);
     const len = Math.ceil(sr * length);
@@ -812,6 +819,9 @@ function subtractive(p, midi, hard, sr) {
     const kE = Math.exp(-dt / envTau);
     const kA = Math.exp((-6.9078 * dt) / decay);
     let env = 1;
+    // El que falta perque el filtre s'acabi d'obrir: amb `envAttack`, s'obre a poc a poc.
+    let falta = envAttack > 0 ? 1 : 0;
+    const kR = envAttack > 0 ? Math.exp(-dt / envAttack) : 0;
     let amp = 1;
     let p1 = 0;
     let p2 = 0.37;
@@ -825,7 +835,7 @@ function subtractive(p, midi, hard, sr) {
     const nA = Math.max(1, Math.floor(sr * attack));
     for (let i = 0; i < len; i++) {
         if ((i & 15) === 0) {
-            const fc = Math.min(sr * 0.42, cutoff + amount * env);
+            const fc = Math.min(sr * 0.42, cutoff + amount * env * (1 - falta));
             g = 1 - Math.exp((-TAU * fc) / sr);
         }
         p1 += d1;
@@ -846,12 +856,85 @@ function subtractive(p, midi, hard, sr) {
         s3 += g * (s2 - s3);
         out[i] = s3 * (sustain + (1 - sustain) * amp) * (i < nA ? i / nA : 1);
         env *= kE;
+        falta *= kR;
         amp *= kA;
     }
     return fadeEdges(normalize(out, 0.5 + 0.35 * hard), sr, 30);
 }
 
-export const INSTRUMENTS = { epiano, piano, bell, pluck, upright, bass808, sub, subtractive };
+/**
+ * Metall sintetic: l'stab subtractiu amb el filtre que s'obre una mica despres de
+ * l'atac i es tanca amb la nota, i mes brillant com mes fort [46]. Es el que el fa
+ * sonar bufat i no pas pinçat.
+ */
+function brass(p, midi, hard, sr) {
+    return subtractive({
+        cutoff: 420, envAmount: 4200, envTau: 0.22, envAttack: 0.035, attack: 0.02, res: 0.12,
+        sub2: 0, detune: 0.006, sustain: 0.65, decay: 1.1, length: 1.1, ...p,
+    }, midi, hard, sr);
+}
+
+// Els tirants de l'orgue, de 16' a 1', com a multiples de la nota (la de 8') [44].
+const TIRANTS = [0.5, 1.5, 1, 2, 3, 4, 5, 6, 8];
+
+/**
+ * Orgue de rodes dentades: additiu, un sinus per tirant [44]. Cada pas del tirant
+ * (0-8) son uns 3 dB [J]. El clic de la tecla son els contactes [44], uns pocs ms de
+ * soroll, i la percussio opcional es un harmonic que s'apaga de pressa.
+ */
+function organ(p, midi, hard, sr, rng) {
+    const { drawbars = [8, 8, 8, 0, 0, 0, 0, 0, 0], length = 2.4, click = 0.3, perc = 0, percHarmonic = 3 } = p;
+    const f0 = mtof(midi);
+    const llista = [];
+    drawbars.forEach((nivell, i) => {
+        if (nivell > 0) llista.push({ f: f0 * TIRANTS[i], amp: 10 ** (((nivell - 8) * 3) / 20), t60: 40, phase: rng() * TAU });
+    });
+    if (perc > 0) llista.push({ f: f0 * percHarmonic, amp: perc * (0.6 + 0.4 * hard), t60: 0.6, phase: 0 });
+    const out = modalBank(Math.ceil(sr * length), sr, llista);
+    const n = Math.ceil(sr * 0.004);
+    const so = noiseBuffer(n, rng);
+    filter(so, 'bp', 2500, 0.8, sr);
+    for (let i = 0; i < n; i++) out[i] += so[i] * click * (1 - i / n);
+    const nA = Math.floor(sr * 0.003);
+    for (let i = 0; i < nA; i++) out[i] *= i / nA;
+    return fadeEdges(normalize(out, 0.5 + 0.35 * hard), sr, 30);
+}
+
+/**
+ * Flauta i xiulet: un sinus amb pocs harmonics i l'ale, soroll amb el to de la nota i
+ * mes fort a l'atac [45]. El vibrato entra tard i mou el to i el volum, que es el que
+ * fa el bufador quan varia la pressio [45]. Tot dins del buffer, com la resta.
+ */
+function flute(p, midi, hard, sr, rng) {
+    const {
+        length = 1.8, harmonics = [1, 0.18, 0.06], breath = 0.12, chiff = 0.4, attack = 0.05,
+        vibratoHz = 5.2, vibratoCents = 14, vibratoDelay = 0.25,
+    } = p;
+    const f = mtof(midi);
+    const len = Math.ceil(sr * length);
+    const out = new Float32Array(len);
+    const dt = 1 / sr;
+    const ale = noiseBuffer(len, rng);
+    filter(ale, 'bp', Math.min(f * 2, sr * 0.4), 1.2, sr);
+    normalize(ale, 1);
+    const nA = Math.max(1, Math.floor(sr * attack));
+    const kC = Math.exp(-dt / 0.04);
+    let c = chiff * hard;
+    let fase = 0;
+    for (let i = 0; i < len; i++) {
+        const t = i * dt;
+        const vib = Math.min(1, Math.max(0, (t - vibratoDelay) / 0.3)) * sinCycles(vibratoHz * t);
+        fase += f * 2 ** ((vibratoCents * vib) / 1200) * dt;
+        let y = 0;
+        for (let h = 0; h < harmonics.length; h++) y += harmonics[h] * sinCycles(fase * (h + 1));
+        const env = Math.min(1, i / nA) * (1 + 0.08 * vib);
+        out[i] = (y + ale[i] * (breath + c)) * env;
+        c *= kC;
+    }
+    return fadeEdges(normalize(out, 0.5 + 0.35 * hard), sr, 30);
+}
+
+export const INSTRUMENTS = { epiano, piano, bell, pluck, upright, bass808, sub, subtractive, brass, organ, flute };
 
 /** Una nota d'un instrument. Son mono: l'amplada la dona el bus (cor, panoramic). */
 export function renderNote(inst, midi, hard, sr, rng) {

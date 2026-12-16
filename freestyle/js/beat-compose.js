@@ -140,12 +140,12 @@ export function createComposer({ style, bpm, seed }) {
     const rngMut = rngFor('mutacio');
     const rngHum = rngFor('huma');
     const rngMel = rngFor('melodia');
+    const rngFigura = rngFor('figura');
 
     const stepDur = 60 / bpm / 4;
     const barDur = stepDur * 16;
     const { groove, harmony, parts } = style;
     const arrangement = { fillProb: 0.8, dropProb: 0.3, ...style.arrangement };
-    const sections = { ...SECTIONS, ...(style.sections || {}) };
     const scale = SCALES[harmony.mode];
 
     const rngKey = rngFor('tonalitat');
@@ -207,10 +207,49 @@ export function createComposer({ style, bpm, seed }) {
     }
     const form = formGenerator();
 
-    // L'estat que muta. Tot comenca al principi de cada llista, i cada bloc en canvia
-    // un sol element.
+    // L'arranjament, per a tota la sessio: quines parts no sonen mai, si els acords es
+    // toquen en bloc o arpegiats i si el contracant respon o arpegia. Amb el seu
+    // generador, i sempre les mateixes cinc tirades.
+    const rngArr = rngFor('arranjament');
+    const sorteja = (p) => rngArr() < (p || 0);
+    const opcionals = arrangement.optional || {};
+    const fora = { lead: sorteja(opcionals.lead), pad: sorteja(opcionals.pad), counter: sorteja(opcionals.counter) };
+    // La tornada ha de pujar: sense lead ni contracant no tindria res a sobre.
+    if (fora.lead && fora.counter) fora.counter = false;
+    const arpegia = sorteja(parts.chords.arpProb) && !parts.chords.sustained && len(parts.chords.arps) > 0;
+    const counterArp = sorteja(0.5);
+    const counterKind = parts.counter?.rhythms && parts.counter?.patterns
+        ? (counterArp ? 'arp' : 'answer')
+        : parts.counter?.kind;
+    // Els ritmes d'acords que es fan servir: els de bloc o els arpegis.
+    const compList = arpegia ? parts.chords.arps : parts.chords.rhythms;
+
+    const sections = {};
+    for (const [nom, sec] of Object.entries({ ...SECTIONS, ...(style.sections || {}) })) {
+        sections[nom] = { ...sec };
+        for (const part of ['lead', 'pad', 'counter']) if (fora[part]) sections[nom][part] = false;
+        // Sense lead, el contracant entra a les tornades.
+        if (fora.lead && nom.startsWith('hook')) sections[nom].counter = true;
+    }
+
+    // L'estat que muta. La llavor tria per on es comenca de cada llista, amb un
+    // generador propi i sempre cinc tirades, perque una llista nova no mogui les altres.
+    // Despres, cada bloc en canvia un sol element.
+    const rngInici = rngFor('inici');
+    const tria = (llista) => Math.floor(rngInici() * Math.max(1, len(llista)));
+    const groove0 = tria(style.grooves);
+    // El baix, d'entre els que encaixen amb el groove: primer el groove, despres ell.
+    const baixos = (parts.bass.patterns || []).map((e, i) => i).filter((i) => fits(i, groove0));
+    const inici = {
+        groove: groove0,
+        comp: tria(compList),
+        bass: baixos[tria(baixos)] ?? 0,
+        figure: tria(parts.bass.figures),
+        arp: tria(parts.counter?.patterns),
+    };
     const gen = {
-        groove: 0, comp: 0, bass: 0, figure: 0, arp: 0,
+        ...inici,
+        shift: 0,
         progVerse: 0, progHook: progressions.length > 1 ? 1 : 0,
         motif: null, motifB: null, answer: null,
     };
@@ -221,22 +260,49 @@ export function createComposer({ style, bpm, seed }) {
         return llista ? llista.length : 0;
     }
 
+    /** Si la linia de baix `i` encaixa amb el groove `g`. Un text encaixa amb tots. */
+    function fits(i, g) {
+        const e = parts.bass.patterns?.[i];
+        return !e?.grooves || e.grooves.includes(g);
+    }
+
+    /** La primera linia de baix des de `i` que encaixa amb el groove `g`. */
+    function bassFor(i, g) {
+        const n = len(parts.bass.patterns);
+        for (let k = 0; k < n; k++) if (fits(mod(i + k, n), g)) return mod(i + k, n);
+        return i;
+    }
+
     function mutate(cycle) {
         const opcions = [];
         if (len(style.grooves) > 1) opcions.push('groove');
-        if (len(parts.chords.rhythms) > 1) opcions.push('comp');
+        if (len(compList) > 1) opcions.push('comp');
         if (len(parts.bass.patterns) > 1) opcions.push('bass');
-        if (len(parts.bass.figure) > 1) opcions.push('figure');
-        if (parts.lead) opcions.push('motif');
-        if (len(parts.counter?.patterns) > 1) opcions.push('arp');
+        if (parts.bass.figures) opcions.push('figure');
+        // El que no sona no muta: seria un bloc sense cap canvi.
+        if (parts.lead && !fora.lead) opcions.push('motif');
+        if (counterKind === 'arp' && !fora.counter && len(parts.counter.patterns) > 1) opcions.push('arp');
         const possibles = opcions.filter((o) => o !== lastMutation);
         const quina = pick(rngMut, possibles.length ? possibles : opcions);
         lastMutation = quina;
         switch (quina) {
-            case 'groove': gen.groove = (gen.groove + 1) % style.grooves.length; break;
-            case 'comp': gen.comp = (gen.comp + 1) % parts.chords.rhythms.length; break;
-            case 'bass': gen.bass = (gen.bass + 1) % parts.bass.patterns.length; break;
-            case 'figure': gen.figure += 1 + Math.floor(rngMut() * 3); break;
+            case 'groove':
+                gen.groove = (gen.groove + 1) % style.grooves.length;
+                // Si el baix d'ara no hi encaixa, el seguent que si.
+                gen.bass = bassFor(gen.bass, gen.groove);
+                break;
+            case 'comp': gen.comp = (gen.comp + 1) % compList.length; break;
+            case 'bass': gen.bass = bassFor(gen.bass + 1, gen.groove); break;
+            case 'figure': {
+                // La figura seguent, o la mateixa desplacada. El pas surt de rngMut com
+                // sempre, encara que no s'usi, perque no es desplacin les mutacions.
+                const pas = 1 + Math.floor(rngMut() * 3);
+                if (rngFigura() < 0.5) {
+                    gen.figure = (gen.figure + 1) % parts.bass.figures.length;
+                    gen.shift = 0;
+                } else gen.shift += pas;
+                break;
+            }
             case 'arp': gen.arp = (gen.arp + 1) % parts.counter.patterns.length; break;
             // La variacio d'ara es el motiu de la generacio seguent: els canvis s'acumulen
             // i no es desfan [38].
@@ -458,13 +524,15 @@ export function createComposer({ style, bpm, seed }) {
             const cops = ritme.kicks || [];
             cops.forEach((step, j) => {
                 const seguentCop = cops[j + 1] ?? 16;
-                const token = part.figure[(gen.figure + j) % part.figure.length];
+                const figura = part.figures[gen.figure];
+                const token = figura[(gen.shift + j) % figura.length];
                 const acord = chordAt(prog, pos.i, step);
                 const seguent = chordAt(prog, pos.i + 1, 0);
                 notes.push({ step, len: Math.min(seguentCop - step, part.maxSteps || 16), token, acord, seguent, vel: 0.9 });
             });
         } else {
-            const text = barSlice(part.patterns[gen.bass], pos.i);
+            const entrada = part.patterns[gen.bass];
+            const text = barSlice(entrada.text ?? entrada, pos.i);
             for (const n of parseHold(text)) {
                 if (n.step >= (ritme.tall ?? 16)) continue;
                 notes.push({
@@ -507,6 +575,10 @@ export function createComposer({ style, bpm, seed }) {
             sustained('chords', part, pos, prog, events);
             return acordInici;
         }
+        if (arpegia) {
+            arp('chords', part, compList[gen.comp], part.size || 3, pos, prog, events);
+            return acordInici;
+        }
         const text = barSlice(part.rhythms[gen.comp], pos.i);
         for (const n of parseHold(text)) {
             const acord = chordAt(prog, pos.i, n.step);
@@ -542,25 +614,26 @@ export function createComposer({ style, bpm, seed }) {
         }
     }
 
-    function arp(pos, prog, events) {
-        const part = parts.counter;
-        const text = part.patterns[gen.arp];
-        for (let step = 0; step < 16; step++) {
-            const c = text[step];
-            if (c === '.' || c === undefined) continue;
-            const acord = chordAt(prog, pos.i, step);
+    /**
+     * Un arpegi de qualsevol part. Cada xifra es una nota de l'acord, de greu a agut, i
+     * les que passen dels `size` dits tornen a comencar una octava amunt. `-` allarga,
+     * i la nota sona sempre un pas mes, que lliga amb la seguent.
+     */
+    function arp(nom, part, patro, size, pos, prog, events) {
+        for (const n of parseHold(barSlice(patro, pos.i))) {
+            const acord = chordAt(prog, pos.i, n.step);
             const guardat = prevVoicing;
             prevVoicing = null;
-            const notes = voice(acord, { ...part, size: 4 });
+            const notes = voice(acord, { ...part, size });
             prevVoicing = guardat;
-            const midi = notes[Number(c) % notes.length];
+            const k = Number(n.token);
             events.push({
-                t: timeOf(step, 'counter'),
+                t: timeOf(n.step, nom),
                 type: 'note',
-                part: 'counter',
-                midi,
-                dur: stepDur * 2,
-                vel: humanVel((part.vel ?? 0.6) * (step % 4 === 0 ? 1 : 0.8)),
+                part: nom,
+                midi: notes[k % notes.length] + 12 * Math.floor(k / notes.length),
+                dur: stepDur * (n.len + 1),
+                vel: humanVel((part.vel ?? 0.6) * (n.step % 4 === 0 ? 1 : 0.8)),
             });
         }
     }
@@ -604,7 +677,7 @@ export function createComposer({ style, bpm, seed }) {
 
     gen.motif = parts.lead ? makeMotif(parts.lead, rngMel) : null;
     gen.motifB = gen.motif ? mutateMotif(gen.motif, rngMel) : null;
-    gen.answer = parts.counter && parts.counter.kind === 'answer' ? makeMotif(parts.counter, rngMel) : null;
+    gen.answer = counterKind === 'answer' ? makeMotif(parts.counter, rngMel) : null;
 
     let index = 0;
 
@@ -631,13 +704,16 @@ export function createComposer({ style, bpm, seed }) {
             realizeMotif(motiu, parts.lead, 'lead', pos.i, prog, events);
         }
         if (sec.counter && parts.counter) {
-            if (parts.counter.kind === 'arp') arp(pos, prog, events);
+            if (counterKind === 'arp') arp('counter', parts.counter, parts.counter.patterns[gen.arp], 4, pos, prog, events);
             else if (gen.answer) realizeMotif(gen.answer, parts.counter, 'counter', pos.i, prog, events);
         }
 
         previousSection = pos.section;
         events.sort((a, b) => a.t - b.t);
-        return { index: index++, section: pos.section, bar: pos.i, cycle: pos.cycle, events, duration: barDur };
+        return {
+            index: index++, section: pos.section, bar: pos.i, cycle: pos.cycle, events, duration: barDur,
+            state: { groove: gen.groove, bass: gen.bass, figure: gen.figure, comp: gen.comp },
+        };
     }
 
     /** El cop final: bombo, plat, i l'acord de la tonica deixat sonar. */
@@ -660,6 +736,12 @@ export function createComposer({ style, bpm, seed }) {
         mode: harmony.mode,
         progressions: progressions.map((p) => p.chords.map((c) => c.token).join(' ')),
         barsIntro,
+        start: inici,
+        arrangement: {
+            off: Object.keys(fora).filter((k) => fora[k] && parts[k]),
+            chords: parts.chords.sustained ? 'sustained' : arpegia ? 'arp' : 'block',
+            counter: counterKind,
+        },
     };
 
     return { next, finale, info, stepDur, barDur };

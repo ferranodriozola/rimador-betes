@@ -139,6 +139,32 @@ held one [18]. 10 ms is barely audible as a slide, so the engine uses 70 ms `[J]
 **Moog-style bass, upright bass, plucks, bells.** Subtractive ladder filter;
 modal synthesis; Extended Karplus-Strong [17]; inharmonic modal partials [7].
 
+**Organ.** A tonewheel organ is an additive synthesizer: each drawbar adds a
+near-sine at a fixed multiple of the note, from 16' (an octave below the 8') to 1'
+(three octaves above), and the key click is a by-product of the key contacts `[S]`
+[44]. Engine: `organ()`, one modal partial per drawbar at 0.5, 1.5, 1, 2, 3, 4, 5, 6
+and 8 times the note, about 3 dB per drawbar step `[J]`, a 4 ms band-passed noise
+click, and an optional percussion partial that dies in 0.6 s `[J]`. The registration of
+each style is `[J]`.
+
+**Flute and whistle.** The breath noise of a blown pipe is not an independent layer:
+it has a pitch tied to the note `[S]` [45]. Players vary the blowing pressure by about
+±10 % at 5–6 Hz `[S, quoted second-hand]` [45]. Engine: `flute()`, a sine with two weak
+harmonics, noise band-passed at twice the note with an attack "chiff", and a vibrato
+that enters after 0.25 s and moves both pitch (14 cents) and level (±8 %) `[J]`. The
+whistle is the same synth with almost no harmonics and a wider vibrato.
+
+**Brass.** Brass relies on amplitude, filter and pitch envelopes, and the tone
+brightens as the note swells `[S]` [46]. Engine: `brass()`, the subtractive voice with
+a new `envAttack`, so the filter opens about 35 ms after the note starts, and opens
+further with velocity `[J]`.
+
+**Marimba and glockenspiel.** Marimba bars are undercut so the first overtone sits two
+octaves up (4×) and the next one near the 10th harmonic `[S]` [47]. Glockenspiel bars
+are not undercut, so they keep the free-bar ratios `[S, student wiki]` [48]: 2.756,
+5.404 and 8.933, the same ones `bell` already used [7]. Both are entries of `CAMPANES`;
+their decays are `[J]`.
+
 ---
 
 ## 3. Styles
@@ -240,6 +266,27 @@ pitch only by a few cents [39]. Vary velocities so one pattern changes character
 [40]. The engine builds 8-bar blocks, mutates one thing per block, and never
 returns to a state exactly.
 
+**Per session.** Measured with 1,000 seeds per style before this was added, a seed
+changed only the key, the progressions, the lead motif and a few milliseconds of
+timing. Every session started on the same groove, chord rhythm and bass line, with
+the same instrument on each part and the same parts playing. Now each of these
+decisions has its own seeded generator, so adding one does not move the others:
+
+- `inici`: where each list starts (groove, chord rhythm, bass line or 808 figure,
+  arpeggio). A bass line can be tied to the grooves whose kicks it follows; the start
+  picks among the lines that fit the groove, and a groove mutation moves the bass to
+  the next line that fits.
+- `arranjament`: which of lead, pad and counter-melody stays out for the whole session,
+  whether the chords are played as blocks or arpeggiated, and whether the counter
+  answers the lead or arpeggiates. Lead and counter are never out together, and without
+  a lead the counter plays the hooks. The lead is never optional where it is the
+  identity of the style: trap [36], drill [27] and G-funk [18]. Dembow arpeggios stay
+  on the off-beats of the skank [37].
+- `part:<name>`: the instrument of each part, 2 to 4 options per part and style.
+
+All probabilities, bass lines, 808 figures, arpeggios and instrument choices added
+with this are `[J]` unless their comment in `beat-styles.js` cites a source.
+
 ---
 
 ## 4. Mixing
@@ -309,20 +356,30 @@ Nobody has listened to these beats yet, so everything below is measurement, not
 judgement of how they sound. Levels come from rendering the real live graph through
 `OfflineAudioContext` (`renderOffline`), so they include the compressors and reverb.
 
-**Levels** (Mesura button on `beat-test.html`, first 20 s, default BPM):
+**Levels** (Mesura button on `beat-test.html`: 8 seeds per style, 93035 to 93042,
+from the start to the end of the first hook, default BPM):
 
-| Style | Peak dBFS | LUFS approx. | Crest dB |
-|---|---|---|---|
-| Boom bap | −4.2 | −13.8 | 11.0 |
-| Hardcore | −3.3 | −14.5 | 11.9 |
-| Jazz rap | −3.5 | −14.0 | 12.4 |
-| Trap | −4.4 | −15.1 | 10.2 |
-| Drill | −4.8 | −14.5 | 9.2 |
-| G-funk | −3.8 | −14.2 | 11.3 |
-| Dembow | −3.1 | −14.3 | 12.2 |
-| Old school | −3.6 | −14.5 | 10.9 |
+| Style | LUFS min | LUFS max | Peak max dBFS | Render ms |
+|---|---|---|---|---|
+| Boom bap | −14.5 | −13.8 | −2.4 | 57–93 |
+| Hardcore | −14.0 | −13.1 | −2.6 | 54–109 |
+| Jazz rap | −14.9 | −13.5 | −2.5 | 45–90 |
+| Trap | −14.5 | −13.5 | −3.8 | 28–41 |
+| Drill | −14.4 | −13.8 | −4.2 | 40–47 |
+| G-funk | −14.1 | −13.2 | −2.9 | 40–55 |
+| Dembow | −14.5 | −13.1 | −2.5 | 24–30 |
+| Old school | −14.3 | −13.2 | −2.4 | 30–37 |
 
-Trap reads quieter here only because the first 20 s are intro and verse.
+Since each seed now picks its instruments and parts, one seed no longer says much:
+the same style moves by up to 1.5 dB from one seed to the next. The `gain` of each
+instrument option was set by rendering each part alone through the real graph, every
+option on the same notes, and the `vel` of each chord arpeggio by comparing it with
+the same part played as blocks. Then `trim` centres each style. Jazz rap is the
+tightest fit: there the chords carry most of the loudness, and a piano that dies away
+inside its long chords moves the whole mix. On 32 jazz rap seeds the spread was 2 dB
+(σ ≈ 0.4 dB), so a rare seed can still land just outside ±1 dB. The organ was taken out
+of jazz rap for this reason: as blocks it was the loudest option and as an arpeggio
+the quietest.
 
 **What measuring changed.** The first mix was balanced by reasoning, and octave-band
 analysis found it wrong in ways that matter on a phone, which cannot reproduce the
@@ -335,13 +392,17 @@ sub band:
 - Hooks: boom bap's hook had 2 dB less mid energy than its verse, because a mutation
   could leave a sparser comping rhythm. Hence the 3 dB hook lift.
 
-**Other checks.** Every instrument is within 3 cents of its target pitch. The 808 kick
+**Other checks.** Every instrument is within 3 cents of its target pitch. For the
+organ, flute, marimba and glock presets this was measured by spectral peak, at 0 to
+0.5 cents; brass is two saws detuned ±0.6 % (about ±10 cents) on either side of the note. The 808 kick
 settles from about 82 Hz at onset to 50 Hz. Swing lands exactly on Linn's percentages
 (58 % puts the odd 16th at 1.16 steps). Over 300 bars essentially no two bars are the
 same, and the same seed gives identical output. All of this is about whether the
 machinery does what it claims, not about whether the result sounds good.
 
-**Performance.** Rendering a session's sounds costs 52–163 ms of CPU (Node, desktop),
+**Performance.** Rendering a session's sounds costs 22–125 ms of CPU (Node, desktop,
+over every instrument combination of every style), against 52–163 ms before the
+instrument options were added. The figures after that are from the earlier version:
 worst single job 19 ms, at most 14.5 MB of audio. Trap at 170 BPM, the heaviest case, peaked
 at 33 live sources in 34 s, with flat heap and no long tasks. No phone has been
 tested.
@@ -393,8 +454,15 @@ tested.
 41. Sage Audio, "How to Mix Kick & 808", https://www.sageaudio.com/articles/how-to-mix-kick-808 ; Waves, https://waves.com/mix-808-and-kick-like-a-pro ; LANDR, https://blog.landr.com/mixing-beats
 42. ITU-R BS.1770, https://www.itu.int/dms_pubrec/itu-r/rec/bs/R-REC-BS.1770-5-202311-I!!MSW-E.docx
 43. WebKit bug 237322, https://auto-bugs.webkit.org/show_bug.cgi?id=237322
+44. G. Reid, "Synthesizing Tonewheel Organs", parts 1 and 2, Sound On Sound (Synth Secrets). https://www.soundonsound.com/techniques/synthesizing-tonewheel-organs-part-1 ; https://www.soundonsound.com/techniques/synthesizing-tonewheel-organs-part-2
+45. G. Reid, "Synthesizing Simple Flutes", "Practical Flute Synthesis" and "Synthesizing Pan Pipes", Sound On Sound (Synth Secrets). https://www.soundonsound.com/techniques/synthesizing-simple-flutes ; https://www.soundonsound.com/techniques/practical-flute-synthesis ; https://www.soundonsound.com/techniques/synthesizing-pan-pipes
+46. G. Reid, "Synthesizing Brass Instruments", Sound On Sound (Synth Secrets). https://www.soundonsound.com/techniques/synthesizing-brass-instruments
+47. "Xylophone and Marimba", HyperPhysics. https://hyperphysics.gsu.edu/hbase/Music/xylo.html
+48. "Glockenspiel", UBC PHYS 341 course wiki. https://wiki.ubc.ca/Course:PHYS341/Archive/2016wTerm2/glockenspiel
 
 ### Not read in full
 
 Andy Farnell's *Designing Sound* is a book I had no access to, so nothing above
-relies on it. Figures in Reid's articles could not be read, only their text.
+relies on it. Figures in Reid's articles could not be read, only their text. Sources
+44–46 and 48 were read only through search-result excerpts, not in full; 47 was read in
+full.

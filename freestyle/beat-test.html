@@ -18,6 +18,7 @@
         table { border-collapse: collapse; width: 100%; font-size: 0.8rem; margin-top: 8px; }
         th, td { border: 1px solid #ccc; padding: 4px 6px; text-align: right; }
         th:first-child, td:first-child { text-align: left; }
+        .fora { color: #b00; font-weight: bold; }
         @media (max-width: 480px) { form { grid-template-columns: 1fr; } .botons { grid-template-columns: repeat(2, 1fr); } }
     </style>
 </head>
@@ -35,7 +36,7 @@
         <button type="button" id="nova">Llavor nova</button>
     </div>
     <pre id="estat">Tria un estil i prem Play.</pre>
-    <button type="button" id="mesura">Mesura tots els estils (20 s cadascun, fora de línia)</button>
+    <button type="button" id="mesura">Mesura tots els estils (8 llavors cadascun, fins a la primera tornada, fora de línia)</button>
     <div id="taula"></div>
 
 <script type="module">
@@ -90,23 +91,47 @@ $('nova').addEventListener('click', () => { $('llavor').value = 1 + Math.floor(M
 setInterval(() => {
     if (!beat) return;
     const { state, section, bar, cycle, liveSources, queued } = beat.debug();
-    const { tonic, mode, progressions, renderMs, bpm, seed } = beat.info;
+    const { tonic, mode, progressions, renderMs, bpm, seed, start, instruments, arrangement } = beat.info;
+    const llista = (o) => Object.entries(o).map(([k, v]) => `${k} ${v}`).join(', ');
     $('estat').textContent = `${state}, ${section ?? '-'} compàs ${bar ?? '-'} (cicle ${cycle ?? '-'})\n`
         + `bpm ${bpm}, llavor ${seed}, tònica midi ${tonic} ${mode}\n`
         + `progressions: ${progressions.join('  |  ')}\n`
+        + `inici: ${llista(start)}\n`
+        + `instruments: ${llista(instruments)}\n`
+        + `arranjament: sense ${arrangement.off.join(' i ') || 'cap part'}, acords ${arrangement.chords}, contracant ${arrangement.counter}\n`
         + `render ${renderMs ?? '…'} ms, fonts vives ${liveSources}, a la cua ${queued}, context ${context?.state}`;
 }, 200);
 
+// Cada estil, amb 8 llavors a partir de la del formulari: com que cada sessio tria
+// instruments i parts, una sola llavor no diu prou. Fins al final de la primera tornada
+// (intro i 24 compassos), que es quan ja ha sonat tot el que pot sonar.
+const LLAVORS = 8;
+const fora = (text, mal) => (mal ? `<span class="fora">${text}</span>` : text);
+
 $('mesura').addEventListener('click', async () => {
     $('mesura').disabled = true;
+    const base = Number($('llavor').value) || 1;
     const files = [];
     for (const id of STYLE_IDS) {
-        $('taula').textContent = `Renderitzant ${STYLES[id].name}…`;
-        const { buffer } = await renderOffline({ style: id, bpm: STYLES[id].bpm.default, seed: Number($('llavor').value), seconds: 20 });
-        const m = measure(buffer);
-        files.push(`<tr><td>${STYLES[id].name}</td><td>${m.peakDb.toFixed(1)}</td><td>${m.rmsDb.toFixed(1)}</td><td>${m.lufs.toFixed(1)}</td><td>${m.crest.toFixed(1)}</td></tr>`);
+        const bpm = STYLES[id].bpm.default;
+        const lufs = [];
+        const pics = [];
+        const ms = [];
+        for (let k = 0; k < LLAVORS; k++) {
+            $('taula').textContent = `Renderitzant ${STYLES[id].name}, llavor ${k + 1} de ${LLAVORS}…`;
+            const { buffer, info } = await renderOffline({ style: id, bpm, seed: base + k, seconds: (26 * 240) / bpm });
+            const m = measure(buffer);
+            lufs.push(m.lufs);
+            pics.push(m.peakDb);
+            ms.push(info.renderMs);
+        }
+        const [lo, hi] = [Math.min(...lufs), Math.max(...lufs)];
+        const pic = Math.max(...pics);
+        files.push(`<tr><td>${STYLES[id].name}</td><td>${fora(lo.toFixed(1), lo < -15)}</td><td>${fora(hi.toFixed(1), hi > -13)}</td>`
+            + `<td>${fora(pic.toFixed(1), pic > -1)}</td><td>${Math.min(...ms)}-${Math.max(...ms)}</td></tr>`);
     }
-    $('taula').innerHTML = `<table><tr><th>Estil</th><th>Pic dBFS</th><th>RMS dB</th><th>LUFS aprox.</th><th>Factor de cresta</th></tr>${files.join('')}</table>`;
+    $('taula').innerHTML = `<p>Llavors ${base} a ${base + LLAVORS - 1}. Objectiu: -14 ±1 LUFS i pic ≤ -1 dBFS.</p>`
+        + `<table><tr><th>Estil</th><th>LUFS mín.</th><th>LUFS màx.</th><th>Pic màx. dBFS</th><th>Render ms</th></tr>${files.join('')}</table>`;
     $('mesura').disabled = false;
 });
 </script>

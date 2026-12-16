@@ -18,7 +18,23 @@
 //   baix      r fonamental  o octava amunt  l octava avall  f quinta  s setena
 //             t tercera  n fonamental de l'acord seguent  a nota d'aproximacio
 //             - allarga, . silenci. En majuscula, llisca des de la nota d'abans.
-//   arpegi    0-9 quina nota de l'acord, de greu a agut, . silenci
+//             Una linia pot ser { text, grooves: [0, 2] }: nomes sona amb aquests
+//             grooves, perque va lligada als seus bombos. Un text sol, amb tots.
+//   figura    (baix `follow`) la nota de cada bombo del compas, amb les lletres del
+//             baix: ['r', 'f', 'O'] fa fonamental, quinta i octava lliscada.
+//   arpegi    0-9 quina nota de l'acord, de greu a agut, . silenci, - allarga. Les
+//             que passen del nombre de notes de l'acord van una octava amunt: amb
+//             quatre dits, 4 es la primera nota a l'octava.
+//
+// L'ARRANJAMENT es tria una vegada per sessio (beat-compose.js):
+//   arrangement.optional   la probabilitat que el lead, el pad o el contracant no
+//                          sonin en tota la sessio. Mai tots dos, lead i contracant.
+//   chords.arps, arpProb   si els acords no son `sustained`, la probabilitat de tocar-los
+//                          arpegiats tota la sessio, i els arpegis. `vel` es la forca de
+//                          les notes de l'arpegi (fora de temps, x0.8): una nota sola
+//                          sona menys que un acord, i es mesura perque sonin igual.
+//   counter                si te `rhythms` i `patterns`, la llavor tria si respon a la
+//                          melodia (`answer`) o arpegia (`arp`). Si no, fa el seu `kind`.
 //
 // Els acords son 'grau:qualitat': 'bVI:maj7' es la maj7 sobre el sisè grau rebaixat.
 //
@@ -103,33 +119,62 @@ export const STYLES = {
             chords: {
                 inst: [
                     { type: 'piano', bright: 0.8, length: 2.2, eq: [['lp', 5200, 0.7], ['hp', 180, 0.7]], crushed: CRUSH_SP },
-                    { type: 'epiano', length: 2.2, eq: [['lp', 6000, 0.7]], crushed: CRUSH_SP },
+                    { type: 'epiano', length: 2.2, eq: [['lp', 6000, 0.7]], crushed: CRUSH_SP, gain: -6 },
+                    { type: 'piano', bright: 0.45, length: 1.8, eq: [['lp', 3400, 0.7], ['hp', 220, 0.7]], crushed: CRUSH_SP, gain: -1 },
+                    { type: 'organ', drawbars: [0, 0, 8, 8, 6, 0, 0, 0, 0], perc: 0.3, click: 0.25, length: 2.4, eq: [['lp', 4200, 0.7], ['hp', 160, 0.7]], crushed: CRUSH_SP, gain: -7.5 },
                 ],
                 range: [48, 84], layers: [0.45, 0.85], center: 62, size: 4, strum: 7, release: 0.18,
                 rhythms: ['x-----..x-..x---', 'x---..x---......', 'x-----......x-..'],
+                // Amunt, avall, trencat, Alberti i amunt-avall amb l'octava, a corxeres [J].
+                arpProb: 0.3, vel: 0.95,
+                arps: ['0-1-2-3---......', '3-2-1-0-----..2-', '0-2-1-3-0-2-1-3-', '0-2-1-2-0-2-1-2-', '0.1.2.3.4.3.2.1.'],
             },
             pad: {
-                inst: { type: 'pad', profile: 'strings', bandwidth: 26, lowpass: 2600 },
+                inst: [
+                    { type: 'pad', profile: 'strings', bandwidth: 26, lowpass: 2600 },
+                    { type: 'pad', profile: 'warm', bandwidth: 30, lowpass: 1800, gain: -1 },
+                    { type: 'pad', profile: 'choir', bandwidth: 36, lowpass: 2400, gain: 2 },
+                ],
                 base: [55, 67], center: 60, size: 3, attack: 0.6, release: 0.8, vel: 0.75,
             },
-            // Fonamental, setena i quinta [14].
+            // Fonamental, setena i quinta [14]. Les lligades segueixen els bombos del
+            // seu groove [J], i la de l'aproximacio cau als bombos 1, 7 i 11 de tots.
             bass: {
-                inst: { type: 'upright', length: 1.5, thump: 0.32 },
+                inst: [
+                    { type: 'upright', length: 1.5, thump: 0.32 },
+                    { type: 'sub', length: 1.4, drive: 1.6, decay: 1.6, gain: -1.5 },
+                    { type: 'subtractive', cutoff: 240, envAmount: 700, envTau: 0.08, res: 0.15, length: 1.3, sustain: 0.55, decay: 0.9, sub2: 0.6, gain: 2.5 },
+                ],
                 range: [28, 52], center: 36, kind: 'pattern', release: 0.08,
-                patterns: ['r---..r-..s-f-..', 'r--.....r-..s-f-', 'r-----r-....f-s-'],
+                patterns: [
+                    'r---..r-..s-f-..', 'r--.....r-..s-f-', 'r-----r-....f-s-',
+                    'r---..r-..f-..a-',
+                    { text: 'r-r...s---f-....r-----r--f-r....', grooves: [0] },
+                    { text: 'r-----f-r-s--r..r-r...r---s-f-..', grooves: [1] },
+                    { text: 'r--r--f---s--r..r-----r-f---s-..', grooves: [2] },
+                ],
             },
             lead: {
-                inst: { type: 'subtractive', cutoff: 620, envAmount: 1900, envTau: 0.09, attack: 0.012, decay: 0.8, sustain: 0.5, length: 1, sub2: 0, detune: 0.006 },
+                inst: [
+                    { type: 'subtractive', cutoff: 620, envAmount: 1900, envTau: 0.09, attack: 0.012, decay: 0.8, sustain: 0.5, length: 1, sub2: 0, detune: 0.006 },
+                    { type: 'brass', cutoff: 380, envAmount: 3600, length: 1, eq: [['lp', 5200, 0.7]], crushed: CRUSH_SP, gain: -1 },
+                    { type: 'flute', length: 1.6, breath: 0.14, eq: [['lp', 6000, 0.7]], crushed: CRUSH_SP, gain: -4.5 },
+                ],
                 range: [60, 84], center: 72, kind: 'motif', bars: 2, release: 0.12,
                 rhythms: ['x--.x-..x-......x---..x-........', 'x-..x-..x---....x-..x-......x---'],
             },
             counter: {
-                inst: { type: 'bell', model: 'vibes' },
+                inst: [
+                    { type: 'bell', model: 'vibes' },
+                    { type: 'bell', model: 'marimba', gain: 2.5 },
+                ],
                 range: [64, 88], center: 76, kind: 'answer', bars: 2, release: 0.5, vel: 0.7,
                 rhythms: ['................x...x...x-..x---'],
+                patterns: ['0...1...2...1...', '..2...1...0.....'],
             },
         },
-        arrangement: { dropProb: 0.3, fillProb: 0.85 },
+        // Les parts que poden faltar, i amb quina probabilitat [J].
+        arrangement: { dropProb: 0.3, fillProb: 0.85, optional: { lead: 0.35, pad: 0.4, counter: 0.3 } },
         mix: {
             levels: { kick: 0, snare: -1.5, hat: -13, ohat: -15, rim: -9, crash: -15, bass: -4, chords: -8, pad: -15, lead: -11, counter: -12, fx: -14, vinyl: -33 },
             pans: { hat: 0.12, ohat: 0.12, rim: -0.2, counter: 0.3, lead: -0.12 },
@@ -140,7 +185,7 @@ export const STYLES = {
             duck: { bass: -7, music: -3, hold: 0.03, release: 0.11 },
             drums: { drive: 1.35, threshold: -16, ratio: 3.5, attack: 0.012, release: 0.13 },
             vinyl: { hiss: 0.05, crackles: 6, pops: 0.6, rumble: 0.22 },
-            trim: 0.2,
+            trim: 1.05,
         },
     },
 
@@ -202,34 +247,63 @@ export const STYLES = {
         parts: {
             // Pocs dits: una quinta o una tercera, greus i secs.
             chords: {
-                inst: { type: 'piano', bright: 0.7, length: 2.6, eq: [['lp', 5200, 0.7], ['hp', 150, 0.7]], crushed: { bits: 12, rate: 22050 } },
+                inst: [
+                    { type: 'piano', bright: 0.7, length: 2.6, eq: [['lp', 5200, 0.7], ['hp', 150, 0.7]], crushed: { bits: 12, rate: 22050 } },
+                    { type: 'piano', bright: 0.45, length: 2.8, b: 0.0012, eq: [['lp', 3200, 0.7], ['hp', 150, 0.7]], crushed: { bits: 12, rate: 22050 }, gain: -0.5 },
+                    { type: 'organ', drawbars: [8, 0, 8, 0, 0, 0, 0, 0, 0], click: 0.2, length: 2.8, eq: [['lp', 2600, 0.7], ['hp', 120, 0.7]], crushed: { bits: 12, rate: 22050 }, gain: -6 },
+                ],
                 range: [43, 76], layers: [0.5, 0.9], center: 57, size: 3, strum: 3, release: 0.25,
                 rhythms: ['x-------........', 'x-----..x-......', '........x-------'],
+                // El piano lent i esgarrifos [34][35], tocat nota a nota [J].
+                arpProb: 0.3, vel: 0.85,
+                arps: ['0---1---2-------', '2---1---0-------', '0--1--2--1--0---', '0-2-1-2-0-2-1-2-'],
             },
             pad: {
-                inst: { type: 'pad', profile: 'strings', bandwidth: 22, lowpass: 1500 },
+                inst: [
+                    { type: 'pad', profile: 'strings', bandwidth: 22, lowpass: 1500 },
+                    { type: 'pad', profile: 'choir', bandwidth: 40, lowpass: 1300, gain: 2 },
+                ],
                 base: [50, 62], center: 54, size: 2, attack: 1, release: 1.2, vel: 0.8,
             },
             bass: {
-                inst: { type: 'sub', length: 2, drive: 2.2, decay: 2.2 },
+                inst: [
+                    { type: 'sub', length: 2, drive: 2.2, decay: 2.2 },
+                    { type: 'upright', length: 1.8, thump: 0.45, eq: [['lp', 600, 0.7]], gain: 3 },
+                    { type: 'bass808', length: 2.2, drive: 2.8, decay: 2, drop: 0.06, gain: -0.5 },
+                ],
                 range: [29, 50], center: 38, kind: 'pattern', release: 0.06,
-                patterns: ['r-------....r---', 'r-----r-........', 'r-------r---....'],
+                // El sub segueix la fonamental; les noves hi afegeixen el mig to cap a
+                // l'acord seguent (`a`, `n`) i els bombos de cada groove [J].
+                patterns: [
+                    'r-------....r---', 'r-----r-........', 'r-------r---....',
+                    'r-------r-----a-', 'r-----f-....n---',
+                    { text: 'r-----r-r-......r-----r---r-....', grooves: [0] },
+                    { text: 'r-----r-r--f....r--r--r---------', grooves: [1] },
+                ],
             },
             // El to dissonant de campana: mig to amunt i avall sobre un pedal.
             lead: {
-                inst: { type: 'bell', model: 'bell', t60: 1.4 },
+                inst: [
+                    { type: 'bell', model: 'bell', t60: 1.4 },
+                    { type: 'piano', bright: 0.6, length: 2, eq: [['lp', 4200, 0.7]], crushed: CRUSH_SP, gain: -2 },
+                    { type: 'bell', model: 'glock', t60: 1.8, gain: -2 },
+                ],
                 range: [58, 84], center: 69, kind: 'motif', bars: 2, release: 0.5, vel: 0.75,
                 shapes: [[0, 1, 0, -2], [0, 1, 0, 1, -1], [4, 3, 0, 1]],
                 rhythms: ['x---x---....x---........x---....', 'x-------x---....x---x---........'],
             },
             counter: {
-                inst: { type: 'piano', bright: 0.4, length: 2, eq: [['lp', 3000, 0.7]], crushed: CRUSH_SP },
+                inst: [
+                    { type: 'piano', bright: 0.4, length: 2, eq: [['lp', 3000, 0.7]], crushed: CRUSH_SP },
+                    { type: 'bell', model: 'vibes', t60: 1.2, gain: 1 },
+                ],
                 range: [60, 84], center: 72, kind: 'answer', bars: 2, release: 0.3, vel: 0.65,
                 shapes: [[1, 0], [0, 1, 0]],
                 rhythms: ['........................x-..x---'],
+                patterns: ['0...1...0.......', '2.......1...0...'],
             },
         },
-        arrangement: { dropProb: 0.4, fillProb: 0.6 },
+        arrangement: { dropProb: 0.4, fillProb: 0.6, optional: { lead: 0.2, pad: 0.35, counter: 0.4 } },
         mix: {
             levels: { kick: 0, snare: -0.5, hat: -13, ohat: -15, crash: -16, bass: -7, chords: -3, pad: -12, lead: -10, counter: -11, fx: -14, vinyl: -34 },
             pans: { hat: 0.1, ohat: 0.1, counter: 0.28, lead: -0.18 },
@@ -240,7 +314,7 @@ export const STYLES = {
             duck: { bass: -8, music: -2, hold: 0.03, release: 0.1 },
             drums: { drive: 1.6, threshold: -15, ratio: 4, attack: 0.008, release: 0.12 },
             vinyl: { hiss: 0.04, crackles: 4, pops: 0.35, rumble: 0.2 },
-            trim: 1.4,
+            trim: 1.25,
         },
     },
 
@@ -310,32 +384,58 @@ export const STYLES = {
         ],
         parts: {
             chords: {
-                inst: { type: 'epiano', body: 0.95, length: 2.8, eq: [['lp', 4600, 0.7]] },
+                inst: [
+                    { type: 'epiano', body: 0.95, length: 2.8, eq: [['lp', 4600, 0.7]] },
+                    { type: 'piano', bright: 0.4, length: 2.6, eq: [['lp', 3600, 0.7], ['hp', 140, 0.7]], gain: 6 },
+                    { type: 'epiano', tine: 18, body: 0.8, length: 3, eq: [['lp', 5200, 0.7]] },
+                ],
                 range: [48, 84], layers: [0.35, 0.7], center: 62, size: 4, rootless: true, strum: 12, release: 0.3,
                 rhythms: ['x-------....x---', 'x---....x-------', 'x-----------....'],
+                arpProb: 0.35, vel: 0.8,
+                arps: ['0-1-2-3-----....', '0-2-1-3-....2-1-', '3-2-1-0-........', '0.1.2.3.4---....'],
             },
             pad: {
-                inst: { type: 'pad', profile: 'warm', bandwidth: 30, lowpass: 1600 },
+                inst: [
+                    { type: 'pad', profile: 'warm', bandwidth: 30, lowpass: 1600 },
+                    { type: 'pad', profile: 'strings', bandwidth: 24, lowpass: 1800, gain: 1.5 },
+                ],
                 base: [55, 67], center: 62, size: 3, attack: 0.9, release: 1.2, vel: 0.7,
             },
             // Baix filtrat per sota dels 150 Hz [24].
             bass: {
-                inst: { type: 'upright', length: 1.6, thump: 0.2, eq: [['lp', 420, 0.7]] },
+                inst: [
+                    { type: 'upright', length: 1.6, thump: 0.2, eq: [['lp', 420, 0.7]] },
+                    { type: 'sub', length: 1.6, drive: 1.1, decay: 1.8, eq: [['lp', 420, 0.7]] },
+                ],
                 range: [28, 50], center: 38, kind: 'pattern', release: 0.1,
-                patterns: ['r---....f-......', 'r-----..r-..f-s-', 'r---..o-..r-....'],
+                // Contrabaix espaiat: notes de l'acord i una d'aproximacio, amb aire [J].
+                patterns: [
+                    'r---....f-......', 'r-----..r-..f-s-', 'r---..o-..r-....',
+                    'r-----..t-....a-', 'r---------f-....', 'r-------s-----..r-------f---a---',
+                    { text: 'r-------f-r-....r-----t---f--a..', grooves: [1] },
+                ],
             },
             lead: {
-                inst: { type: 'bell', model: 'vibes', t60: 1.6 },
+                inst: [
+                    { type: 'bell', model: 'vibes', t60: 1.6 },
+                    { type: 'flute', breath: 0.16, eq: [['lp', 5000, 0.7]], gain: -6 },
+                    { type: 'bell', model: 'marimba', gain: 1 },
+                ],
                 range: [64, 88], center: 74, kind: 'motif', bars: 2, release: 0.5, vel: 0.65,
                 rhythms: ['x-..x-......x---....x-..x-......', '..x-x-....x-....x---............'],
             },
             counter: {
-                inst: { type: 'bell', model: 'kalimba' },
+                inst: [
+                    { type: 'bell', model: 'kalimba' },
+                    { type: 'bell', model: 'musicbox', t60: 1.2, gain: -1.5 },
+                    { type: 'bell', model: 'glock', t60: 1.4, gain: -1 },
+                ],
                 range: [64, 91], center: 79, kind: 'answer', bars: 2, release: 0.3, vel: 0.6,
                 rhythms: ['................x..x..x.x---....'],
+                patterns: ['0.1.2...0.1.2...', '2.1.0.....1.2...'],
             },
         },
-        arrangement: { dropProb: 0.3, fillProb: 0.5 },
+        arrangement: { dropProb: 0.3, fillProb: 0.5, optional: { lead: 0.35, pad: 0.3, counter: 0.35 } },
         mix: {
             levels: { kick: -1, snare: -2.5, rim: -4.5, hat: -12, ohat: -14, shaker: -15, crash: -17, bass: -4.5, chords: -6, pad: -14, lead: -10, counter: -11, fx: -18, vinyl: -28 },
             pans: { hat: 0.15, ohat: 0.15, shaker: -0.25, counter: 0.3, lead: -0.2 },
@@ -350,7 +450,7 @@ export const STYLES = {
             chorus: { rate: 0.55, depthMs: 2.4, mix: 0.4 },
             wow: { rate: 0.42, depthMs: 1.4, flutter: 5.8, flutterMs: 0.07 },
             vinyl: { hiss: 0.07, crackles: 9, pops: 1.1, rumble: 0.3 },
-            trim: 0.75,
+            trim: 0.8,
         },
     },
 
@@ -415,31 +515,60 @@ export const STYLES = {
         ],
         parts: {
             chords: {
-                inst: { type: 'pad', profile: 'choir', bandwidth: 42 },
+                inst: [
+                    { type: 'pad', profile: 'choir', bandwidth: 42 },
+                    { type: 'pad', profile: 'strings', bandwidth: 34, lowpass: 2400 },
+                    { type: 'pad', profile: 'glass', bandwidth: 20, lowpass: 3400, gain: -1 },
+                ],
                 base: [55, 67], center: 60, size: 3, attack: 0.5, release: 1, vel: 0.8, sustained: true,
             },
             pad: {
-                inst: { type: 'pad', profile: 'strings', bandwidth: 30, lowpass: 3200 },
+                inst: [
+                    { type: 'pad', profile: 'strings', bandwidth: 30, lowpass: 3200 },
+                    { type: 'pad', profile: 'warm', bandwidth: 30, lowpass: 2600, gain: -1.5 },
+                ],
                 base: [55, 67], center: 67, size: 3, attack: 0.8, release: 1, vel: 0.65,
             },
             // Pas de glide: 80-150 ms natural [15]. Si no se solapen, no llisquen [15].
             bass: {
-                inst: { type: 'bass808', length: 2.8, drive: 2.4, decay: 2.6 },
+                inst: [
+                    { type: 'bass808', length: 2.8, drive: 2.4, decay: 2.6 },
+                    { type: 'bass808', length: 2.4, drive: 3.6, decay: 2 },
+                    { type: 'bass808', length: 1.8, drive: 1.6, decay: 1.4, drop: 0.16, gain: 4.5 },
+                ],
                 range: [24, 48], center: 31, kind: 'follow', glide: 0.11, slide: 0.22, release: 0.05, maxSteps: 12,
-                figure: ['r', 'r', 'f', 'r', 'o', 'r', 's', 'r'],
+                // Cada compas en fa servir dos o tres, de manera que les figures es
+                // distingeixen pel segon cop. Sobre una triada, `s` es l'octava [J].
+                figures: [
+                    ['r', 'r', 'f', 'r', 'o', 'r', 's', 'r'],
+                    ['r', 'o', 'r', 'O', 'r', 'r', 'f', 'R'],
+                    ['r', 'f', 'O', 'r', 'r', 't', 'r', 'n'],
+                    ['r', 't', 'r', 'f', 'r', 'o', 'f', 'n'],
+                    ['r', 'a', 'r', 'o', 'R', 't', 'r', 'f'],
+                ],
             },
             lead: {
-                inst: { type: 'bell', model: 'musicbox' },
+                inst: [
+                    { type: 'bell', model: 'musicbox' },
+                    { type: 'flute', breath: 0.1, vibratoCents: 10, gain: -4 },
+                    { type: 'bell', model: 'glock', gain: -1 },
+                ],
                 range: [64, 91], center: 76, kind: 'motif', bars: 2, release: 0.4, vel: 0.8,
                 rhythms: ['x..x..x...x.x...x..x..x.........', 'x...x...x.x.....x...x...x.x.x...'],
             },
             counter: {
-                inst: { type: 'pluck', damp: 0.55, decay: 0.994, length: 1.2, tone: 4200 },
+                inst: [
+                    { type: 'pluck', damp: 0.55, decay: 0.994, length: 1.2, tone: 4200 },
+                    { type: 'bell', model: 'marimba', gain: -1 },
+                    { type: 'bell', model: 'kalimba', gain: -0.5 },
+                ],
                 range: [55, 84], center: 67, kind: 'arp', release: 0.2, vel: 0.65,
                 patterns: ['0.1.2.1.0.1.2.1.', '0..1..2.0..1..2.', '0.2.1.2.0.2.1.2.'],
+                rhythms: ['................x..x..x.x---....'],
             },
         },
-        arrangement: { dropProb: 0.5, fillProb: 0.9 },
+        // La melodia no falta mai: aqui es la identitat del beat [36].
+        arrangement: { dropProb: 0.5, fillProb: 0.9, optional: { lead: 0, pad: 0.4, counter: 0.4 } },
         // Aqui la melodia es la identitat del beat: no es guarda per a la tornada, i la
         // intro es ella sola abans que entri tot [36].
         sections: {
@@ -457,7 +586,7 @@ export const STYLES = {
             delaySends: { lead: -13, perc: -14 },
             duck: { bass: -3, music: -2.5, hold: 0.02, release: 0.09 },
             drums: { drive: 1.25, threshold: -14, ratio: 3, attack: 0.01, release: 0.09 },
-            trim: -0.8,
+            trim: -0.95,
         },
     },
 
@@ -528,35 +657,62 @@ export const STYLES = {
         ],
         parts: {
             chords: {
-                inst: { type: 'pad', profile: 'strings', bandwidth: 24, lowpass: 2600 },
+                inst: [
+                    { type: 'pad', profile: 'strings', bandwidth: 24, lowpass: 2600 },
+                    { type: 'pad', profile: 'choir', bandwidth: 40, lowpass: 2000, gain: -1 },
+                ],
                 base: [52, 64], center: 58, size: 3, attack: 0.3, release: 0.6, vel: 0.85, sustained: true,
             },
             pad: {
-                inst: { type: 'pad', profile: 'choir', bandwidth: 46 },
+                inst: [
+                    { type: 'pad', profile: 'choir', bandwidth: 46 },
+                    { type: 'pad', profile: 'glass', bandwidth: 22, lowpass: 3000 },
+                ],
                 base: [55, 67], center: 67, size: 2, attack: 0.7, release: 1, vel: 0.6,
             },
             // Glide selectiu: "el glide constant treu contrast" [28].
             bass: {
-                inst: { type: 'bass808', length: 2.8, drive: 2.8, decay: 2.4 },
+                inst: [
+                    { type: 'bass808', length: 2.8, drive: 2.8, decay: 2.4 },
+                    { type: 'bass808', length: 2.4, drive: 3.8, decay: 2.1 },
+                    { type: 'bass808', length: 2.8, drive: 1.8, decay: 2.6, drop: 0.04, gain: 1.5 },
+                ],
                 range: [24, 48], center: 31, kind: 'follow', glide: 0.13, slide: 0.45, release: 0.05, maxSteps: 10,
-                figure: ['r', 'f', 'r', 'n', 'r', 't', 'f', 'r'],
+                // Fonamental, tercera menor i quinta [28], i el mig to d'aproximacio [J].
+                figures: [
+                    ['r', 'f', 'r', 'n', 'r', 't', 'f', 'r'],
+                    ['r', 'r', 't', 'f', 'r', 'n', 'r', 'r'],
+                    ['r', 't', 'f', 'r', 'o', 'r', 'n', 'r'],
+                    ['r', 'o', 'f', 'r', 't', 'r', 'f', 'n'],
+                    ['r', 'a', 'f', 'r', 'T', 'r', 'n', 'r'],
+                ],
             },
             // Motiu descendent de tres notes [27], fonamental, tercera i quinta i una
             // nota de tensio [28].
             lead: {
-                inst: { type: 'piano', bright: 0.5, length: 2.2, b: 0.0007, eq: [['lp', 4800, 0.7]], crushed: { bits: 12, rate: 32000 } },
+                inst: [
+                    { type: 'piano', bright: 0.5, length: 2.2, b: 0.0007, eq: [['lp', 4800, 0.7]], crushed: { bits: 12, rate: 32000 } },
+                    { type: 'piano', bright: 0.35, length: 2.4, b: 0.0014, eq: [['lp', 3200, 0.7]], crushed: { bits: 12, rate: 32000 } },
+                    { type: 'bell', model: 'bell', t60: 1.4, gain: 1.5 },
+                ],
                 range: [58, 88], center: 72, kind: 'motif', bars: 2, release: 0.35, vel: 0.85,
                 shapes: [[4, 2, 0], [4, 3, 1, 0], [2, 1, 0, 1]],
                 rhythms: ['x-..x-..x-......x-..x-..x-..x-..', 'x--.x--.x---....x--.x--.x---....'],
             },
             counter: {
-                inst: { type: 'bell', model: 'bell', t60: 1.6 },
+                inst: [
+                    { type: 'bell', model: 'bell', t60: 1.6 },
+                    { type: 'bell', model: 'glock', t60: 2, gain: -1 },
+                    { type: 'pluck', damp: 0.5, decay: 0.993, length: 0.8, tone: 3600, gain: -1 },
+                ],
                 range: [70, 96], center: 84, kind: 'answer', bars: 2, release: 0.4, vel: 0.6,
                 shapes: [[0, 1, 0], [2, 1]],
                 rhythms: ['........................x..x....'],
+                patterns: ['0..1..2.........', '2..1..0.........'],
             },
         },
-        arrangement: { dropProb: 0.55, fillProb: 0.8 },
+        // El motiu de piano tampoc: es el que el fa drill [27].
+        arrangement: { dropProb: 0.55, fillProb: 0.8, optional: { lead: 0, pad: 0.4, counter: 0.35 } },
         sections: {
             intro: { drums: 'none', chords: true, lead: true },
             verse: { drums: 'full', bass: true, chords: true, lead: true },
@@ -572,7 +728,7 @@ export const STYLES = {
             delaySends: { lead: -16, counter: -11, perc: -15 },
             duck: { bass: -3, music: -2, hold: 0.02, release: 0.08 },
             drums: { drive: 1.3, threshold: -14, ratio: 3, attack: 0.008, release: 0.08 },
-            trim: -1.35,
+            trim: -1.45,
         },
     },
 
@@ -630,33 +786,61 @@ export const STYLES = {
         ],
         parts: {
             chords: {
-                inst: { type: 'epiano', length: 2.4, eq: [['lp', 5000, 0.7]] },
+                inst: [
+                    { type: 'epiano', length: 2.4, eq: [['lp', 5000, 0.7]] },
+                    { type: 'organ', drawbars: [8, 8, 8, 0, 0, 0, 0, 0, 0], perc: 0.4, click: 0.3, length: 2.4, eq: [['lp', 4800, 0.7], ['hp', 140, 0.7]], gain: 2 },
+                    { type: 'epiano', tine: 18, body: 1.1, length: 2.4, eq: [['lp', 6200, 0.7]] },
+                ],
                 range: [48, 84], layers: [0.45, 0.8], center: 62, size: 4, strum: 5, release: 0.2,
                 rhythms: ['....x-..x-.x-...', '....x---..x-....', 'x-......x-.x-...'],
+                arpProb: 0.25, vel: 0.95,
+                arps: ['....0-1-2-3-....', '0-2-1-3-....2-1-', '..0-1-2-....3-2-', '0.1.2.3.2.1.0...'],
             },
             pad: {
-                inst: { type: 'pad', profile: 'choir', bandwidth: 34, lowpass: 2800 },
+                inst: [
+                    { type: 'pad', profile: 'choir', bandwidth: 34, lowpass: 2800 },
+                    { type: 'pad', profile: 'strings', bandwidth: 28, lowpass: 3000 },
+                ],
                 base: [55, 67], center: 64, size: 3, attack: 0.8, release: 1, vel: 0.7,
             },
             bass: {
-                inst: { type: 'subtractive', cutoff: 260, envAmount: 1300, envTau: 0.11, res: 0.2, length: 1.6, sustain: 0.75, decay: 1.2, sub2: 0.7 },
+                inst: [
+                    { type: 'subtractive', cutoff: 260, envAmount: 1300, envTau: 0.11, res: 0.2, length: 1.6, sustain: 0.75, decay: 1.2, sub2: 0.7 },
+                    { type: 'subtractive', cutoff: 200, envAmount: 1100, envTau: 0.12, res: 0.35, length: 1.6, sustain: 0.7, decay: 1.2, sub2: 0.6, square: 1, gain: -0.5 },
+                ],
                 range: [26, 50], center: 36, kind: 'pattern', glide: 0.07, release: 0.06,
-                patterns: ['r--.r-.R-.f-.o-.', 'r---..r-.F-.o-R-', 'r--.f-.r-.S-.R-.'],
+                // Baix greu [18] que llisca a l'octava i a la quinta [J].
+                patterns: [
+                    'r--.r-.R-.f-.o-.', 'r---..r-.F-.o-R-', 'r--.f-.r-.S-.R-.',
+                    'r-.r-.O-.r-.F-s-', 'r---.T-.f--.R-..',
+                    { text: 'r--r--o---F-....r-----R--f--O-..', grooves: [0] },
+                    { text: 'r-----r-F-o-....r--r--S-....r-O-', grooves: [1] },
+                ],
             },
             // La lead aguda amb portamento [18][19]: es l'unica veu sintetitzada en viu,
             // perque un sampler no pot lliscar d'una nota a l'altra sense tornar a atacar.
             lead: {
-                inst: { type: 'mono', wave: 'sawtooth', detuneCents: 1, cutoff: 3200, glide: 0.07, vibratoHz: 5.6, vibratoCents: 18 },
+                inst: [
+                    { type: 'mono', wave: 'sawtooth', detuneCents: 1, cutoff: 3200, glide: 0.07, vibratoHz: 5.6, vibratoCents: 18 },
+                    { type: 'mono', wave: 'square', detuneCents: 2, cutoff: 2400, glide: 0.08, vibratoHz: 5.4, vibratoCents: 16, gain: -5 },
+                    { type: 'mono', wave: 'triangle', detuneCents: 0.5, cutoff: 6000, glide: 0.07, vibratoHz: 5.8, vibratoCents: 24, gain: -0.5 },
+                ],
                 range: [72, 96], center: 84, kind: 'motif', bars: 2, mono: true, vel: 0.85,
                 rhythms: ['x-------x---x---x-----------....', 'x---x---x-------....x---x-------'],
             },
             counter: {
-                inst: { type: 'bell', model: 'vibes', t60: 1.2 },
+                inst: [
+                    { type: 'bell', model: 'vibes', t60: 1.2 },
+                    { type: 'flute', harmonics: [1, 0.04], breath: 0.06, chiff: 0.15, vibratoCents: 20, gain: -7.5 },
+                    { type: 'bell', model: 'glock', t60: 1.4 },
+                ],
                 range: [64, 88], center: 76, kind: 'answer', bars: 2, release: 0.3, vel: 0.55,
                 rhythms: ['........................x-x-x---'],
+                patterns: ['0...2...1...3...', '....0.1.2.......'],
             },
         },
-        arrangement: { dropProb: 0.25, fillProb: 0.7 },
+        // La lead amb portamento es el G-funk [18]: no falta mai.
+        arrangement: { dropProb: 0.25, fillProb: 0.7, optional: { lead: 0, pad: 0.4, counter: 0.4 } },
         mix: {
             levels: { kick: -1, snare: -3, clap: -6, hat: -14, ohat: -15, sleigh: -17, shaker: -19, tom: -6, crash: -15, bass: -2, chords: -9, pad: -18, lead: -16, counter: -15, fx: -14 },
             pans: { hat: 0.14, ohat: 0.14, sleigh: -0.3, shaker: 0.3, tom: -0.15, counter: 0.3, lead: 0.05 },
@@ -734,32 +918,61 @@ export const STYLES = {
         parts: {
             // El skank: acords a contratemps [37].
             chords: {
-                inst: { type: 'pluck', damp: 0.45, decay: 0.993, pick: 0.2, length: 0.9, tone: 5200 },
+                inst: [
+                    { type: 'pluck', damp: 0.45, decay: 0.993, pick: 0.2, length: 0.9, tone: 5200 },
+                    { type: 'pluck', damp: 0.62, decay: 0.99, pick: 0.3, length: 0.6, tone: 3800, gain: -1.5 },
+                    { type: 'subtractive', cutoff: 1400, envAmount: 2600, envTau: 0.05, attack: 0.002, decay: 0.3, sustain: 0.15, length: 0.6, sub2: 0, square: 1, detune: 0.004, gain: 2 },
+                ],
                 range: [52, 84], layers: [0.8], center: 64, size: 3, strum: 4, release: 0.1,
                 rhythms: ['..x...x...x...x.', '...x..x....x..x.', '..x...x.x...x...'],
+                // Arpegiats, pero als mateixos contratemps, per no perdre el skank [J].
+                // Mes d'1: totes les notes cauen fora de temps (x0.8), i el sostre es 1.
+                arpProb: 0.2, vel: 1.1,
+                arps: ['..0...1...2...1.', '..2...1...0...1.', '...0..1....2..1.', '..0.1.2...0.1.2.'],
             },
             pad: {
-                inst: { type: 'pad', profile: 'warm', bandwidth: 30, lowpass: 2200 },
+                inst: [
+                    { type: 'pad', profile: 'warm', bandwidth: 30, lowpass: 2200 },
+                    { type: 'pad', profile: 'glass', bandwidth: 20, lowpass: 2800, gain: 1 },
+                ],
                 base: [55, 67], center: 62, size: 3, attack: 0.5, release: 0.7, vel: 0.75,
             },
             // Segueix el bombo, amb moviment, un 808 net i afinat [31].
             bass: {
-                inst: { type: 'bass808', length: 2, drive: 1.5, decay: 2 },
+                inst: [
+                    { type: 'bass808', length: 2, drive: 1.5, decay: 2 },
+                    { type: 'bass808', length: 1.6, drive: 2.2, decay: 1.4, drop: 0.14 },
+                    { type: 'subtractive', cutoff: 260, envAmount: 900, envTau: 0.08, res: 0.2, length: 1.2, sustain: 0.6, decay: 0.9, sub2: 0.7, square: 1, gain: 3.5 },
+                ],
                 range: [26, 48], center: 33, kind: 'pattern', glide: 0.06, release: 0.04,
-                patterns: ['r-----r-----r---', 'r---..r-..f-r---', 'r-----f-----r-o-'],
+                // El 3+3+2 [30], sencer o doble, i el baix que va amb el bombo [31].
+                patterns: [
+                    'r-----r-----r---', 'r---..r-..f-r---', 'r-----f-----r-o-',
+                    'r---r---r---r-o-', 'r--r--r-f--f--r-', 'r---r---t---f---r---r---f---n---',
+                    'r-----r-f-----R-',
+                ],
             },
             lead: {
-                inst: { type: 'subtractive', cutoff: 1100, envAmount: 2600, envTau: 0.08, attack: 0.002, decay: 0.45, sustain: 0.2, length: 0.8, sub2: 0, square: 1, detune: 0.003 },
+                inst: [
+                    { type: 'subtractive', cutoff: 1100, envAmount: 2600, envTau: 0.08, attack: 0.002, decay: 0.45, sustain: 0.2, length: 0.8, sub2: 0, square: 1, detune: 0.003 },
+                    { type: 'bell', model: 'marimba', gain: -1.5 },
+                    { type: 'flute', harmonics: [1, 0.04], breath: 0.06, chiff: 0.2, vibratoCents: 18, gain: -5 },
+                ],
                 range: [64, 88], center: 74, kind: 'motif', bars: 2, release: 0.12, vel: 0.8,
                 rhythms: ['x..x..x.x..x..x.x..x..x...x.....', 'x.x...x.x...x...x..x..x.........'],
             },
             counter: {
-                inst: { type: 'bell', model: 'kalimba' },
+                inst: [
+                    { type: 'bell', model: 'kalimba' },
+                    { type: 'bell', model: 'musicbox', gain: -1 },
+                    { type: 'bell', model: 'glock', t60: 1.4 },
+                ],
                 range: [64, 91], center: 79, kind: 'arp', release: 0.2, vel: 0.55,
                 patterns: ['0..1..2.0..1..2.', '2..1..0.2..1..0.'],
+                rhythms: ['........................x..x..x.'],
             },
         },
-        arrangement: { dropProb: 0.45, fillProb: 0.85 },
+        arrangement: { dropProb: 0.45, fillProb: 0.85, optional: { lead: 0.3, pad: 0.4, counter: 0.35 } },
         mix: {
             levels: { kick: -1, snare: -4, hat: -12, ohat: -14, shaker: -16, timbale: -10, conga: -9, guiro: -14, crash: -16, bass: -4, chords: -4, pad: -13, lead: -9, counter: -12, fx: -13 },
             pans: { hat: 0.12, ohat: 0.12, shaker: -0.22, timbale: -0.26, conga: 0.28, guiro: 0.34, counter: 0.32, lead: -0.08 },
@@ -769,7 +982,7 @@ export const STYLES = {
             delaySends: { lead: -15, chords: -19 },
             duck: { bass: -6, music: -2.5, hold: 0.02, release: 0.09 },
             drums: { drive: 1.3, threshold: -15, ratio: 3.2, attack: 0.008, release: 0.09 },
-            trim: 0.6,
+            trim: 0.25,
         },
     },
 
@@ -825,31 +1038,59 @@ export const STYLES = {
         ],
         parts: {
             chords: {
-                inst: { type: 'subtractive', cutoff: 900, envAmount: 3400, envTau: 0.07, attack: 0.002, decay: 0.4, sustain: 0.28, length: 0.8, sub2: 0, detune: 0.005 },
+                inst: [
+                    { type: 'subtractive', cutoff: 900, envAmount: 3400, envTau: 0.07, attack: 0.002, decay: 0.4, sustain: 0.28, length: 0.8, sub2: 0, detune: 0.005 },
+                    { type: 'brass', cutoff: 600, envAmount: 4600, envTau: 0.15, length: 0.9, gain: -2.5 },
+                    { type: 'subtractive', cutoff: 700, envAmount: 3000, envTau: 0.06, attack: 0.002, decay: 0.35, sustain: 0.2, length: 0.7, sub2: 0, square: 1, detune: 0.008, gain: 2.5 },
+                ],
                 range: [52, 84], layers: [0.85], center: 64, size: 3, strum: 2, release: 0.1,
                 rhythms: ['x.....x...x.....', 'x.....x.........', '..........x...x.'],
+                // Tres notes sobre quatre temps, i l'arpegiador a semicorxeres [J].
+                arpProb: 0.35, vel: 0.8,
+                arps: ['0.1.2.0.1.2.0.1.', '0...1...2...1...', '0.2.1.2.0.2.1.2.', '0.1.2.3.2.1.....', '0123012301230123'],
             },
             pad: {
-                inst: { type: 'pad', profile: 'glass', bandwidth: 18, lowpass: 3000 },
+                inst: [
+                    { type: 'pad', profile: 'glass', bandwidth: 18, lowpass: 3000 },
+                    { type: 'pad', profile: 'strings', bandwidth: 16, lowpass: 3600, gain: -1.5 },
+                ],
                 base: [55, 67], center: 64, size: 3, attack: 0.3, release: 0.5, vel: 0.65,
             },
             bass: {
-                inst: { type: 'subtractive', cutoff: 200, envAmount: 900, envTau: 0.08, res: 0.42, length: 1.2, sustain: 0.6, decay: 0.8, sub2: 0.6, square: 1 },
+                inst: [
+                    { type: 'subtractive', cutoff: 200, envAmount: 900, envTau: 0.08, res: 0.42, length: 1.2, sustain: 0.6, decay: 0.8, sub2: 0.6, square: 1 },
+                    { type: 'subtractive', cutoff: 240, envAmount: 1200, envTau: 0.09, res: 0.3, length: 1.2, sustain: 0.55, decay: 0.8, sub2: 0.5, gain: 3 },
+                    { type: 'bass808', length: 1.6, drive: 1.6, decay: 1.4, gain: -4.5 },
+                ],
                 range: [28, 50], center: 36, kind: 'pattern', release: 0.04,
-                patterns: ['r...r.r.....f.r.', 'r.r...r...f.r...', 'r...r.r.o.r.f.r.'],
+                // Octaves a corxeres, el baix de l'electro, i les lligades als bombos [J].
+                patterns: [
+                    'r...r.r.....f.r.', 'r.r...r...f.r...', 'r...r.r.o.r.f.r.',
+                    'r.o.r.o.r.o.r.o.', 'r.o.r.o.f.o.r.o.',
+                    { text: 'r.o...r.o.r.o...r.o...r.r.o.r.o.', grooves: [0] },
+                    { text: 'r..r..r.o.r.o...r.o...r.o.r..r.o', grooves: [1] },
+                ],
             },
             lead: {
-                inst: { type: 'subtractive', cutoff: 1500, envAmount: 2400, envTau: 0.1, attack: 0.004, decay: 0.6, sustain: 0.45, length: 0.9, sub2: 0, square: 1, detune: 0.002 },
+                inst: [
+                    { type: 'subtractive', cutoff: 1500, envAmount: 2400, envTau: 0.1, attack: 0.004, decay: 0.6, sustain: 0.45, length: 0.9, sub2: 0, square: 1, detune: 0.002 },
+                    { type: 'subtractive', cutoff: 2000, envAmount: 2800, envTau: 0.12, attack: 0.004, decay: 0.7, sustain: 0.5, length: 0.9, sub2: 0, detune: 0.006 },
+                    { type: 'brass', cutoff: 700, envAmount: 3800, length: 0.9, gain: -1 },
+                ],
                 range: [64, 88], center: 76, kind: 'motif', bars: 2, release: 0.1, vel: 0.8,
                 rhythms: ['x-x-..x-x-..x-..x-x-..x-x-......', 'x...x...x.x.x...x...x...x.......'],
             },
             counter: {
-                inst: { type: 'bell', model: 'musicbox', t60: 1 },
+                inst: [
+                    { type: 'bell', model: 'musicbox', t60: 1 },
+                    { type: 'bell', model: 'glock', t60: 1.4 },
+                ],
                 range: [64, 88], center: 79, kind: 'arp', release: 0.2, vel: 0.55,
                 patterns: ['0.1.2.3.2.1.0.1.', '0...2...1...2...'],
+                rhythms: ['................x.x.x...x---....'],
             },
         },
-        arrangement: { dropProb: 0.35, fillProb: 0.8 },
+        arrangement: { dropProb: 0.35, fillProb: 0.8, optional: { lead: 0.3, pad: 0.4, counter: 0.35 } },
         mix: {
             levels: { kick: -0.5, snare: -5, clap: -5, hat: -13, ohat: -14, cowbell: -13, crash: -16, bass: -5, chords: -8, pad: -15, lead: -10, counter: -13, fx: -15 },
             pans: { hat: 0.1, ohat: 0.1, cowbell: -0.24, counter: 0.3, lead: 0.1 },
@@ -859,7 +1100,7 @@ export const STYLES = {
             delaySends: { lead: -16, cowbell: -20 },
             duck: { bass: -4, music: -1.5, hold: 0.02, release: 0.09 },
             drums: { drive: 1.15, threshold: -14, ratio: 2.6, attack: 0.012, release: 0.1 },
-            trim: 1.3,
+            trim: 1.05,
         },
     },
 };

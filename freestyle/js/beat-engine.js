@@ -125,6 +125,7 @@ function createMonoLead(ctx, inst, destination, nodes) {
     let started = false;
     let fi = -1;
     const glide = inst.glide ?? 0.07;
+    const nivell = dbToGain(inst.gain ?? 0);
 
     return {
         note(t, midi, dur, vel) {
@@ -141,7 +142,7 @@ function createMonoLead(ctx, inst, destination, nodes) {
                 if (lligada) osc.frequency.setTargetAtTime(f, t, glide / 3);
                 else osc.frequency.setValueAtTime(f, t);
             }
-            amp.gain.setTargetAtTime(velToGain(vel), t, lligada ? 0.02 : 0.008);
+            amp.gain.setTargetAtTime(velToGain(vel) * nivell, t, lligada ? 0.02 : 0.008);
             if (!lligada) vibrato.gain.setValueAtTime(0, t);
             vibrato.gain.setTargetAtTime(inst.vibratoCents ?? 16, t + 0.22, 0.12);
             amp.gain.setTargetAtTime(0, t + dur, 0.035);
@@ -395,6 +396,9 @@ export function createBeat({ style: styleId, bpm, seed, context: ctx }) {
     const lookahead = Math.max(LOOKAHEAD, (ctx.baseLatency || 0) * 2 + 0.05);
 
     const sounds = { drums: {}, parts: {}, fx: {} };
+    // El guany de l'opcio triada de cada part: les notes es normalitzen per pic, i dos
+    // instruments amb el mateix pic no sonen igual de forts.
+    const partGain = {};
     const monos = {};
     const live = new Set();
 
@@ -437,9 +441,11 @@ export function createBeat({ style: styleId, bpm, seed, context: ctx }) {
 
         for (const [nom, part] of Object.entries(parts)) {
             const rng = rngFor(`part:${nom}`);
-            const inst = Array.isArray(part.inst)
-                ? part.inst[Math.floor(rng() * part.inst.length)]
-                : part.inst;
+            const opcions = Array.isArray(part.inst) ? part.inst : [part.inst];
+            const quin = opcions.length > 1 ? Math.floor(rng() * opcions.length) : 0;
+            const inst = opcions[quin];
+            partGain[nom] = dbToGain(inst.gain ?? 0);
+            info.instruments[nom] = `${[inst.type, inst.model || inst.profile || inst.wave].filter(Boolean).join(':')} ${quin + 1}/${opcions.length}`;
             if (inst.type === 'mono') {
                 feines.push(() => { monos[nom] = createMonoLead(ctx, inst, groups[nom], graph.nodes); });
                 continue;
@@ -568,7 +574,7 @@ export function createBeat({ style: styleId, bpm, seed, context: ctx }) {
         source.buffer = mostra.buffer;
         source.playbackRate.value = 2 ** ((e.midi - mostra.midi) / 12);
         const g = ctx.createGain();
-        const nivell = velToGain(e.vel);
+        const nivell = velToGain(e.vel) * (partGain[e.part] ?? 1);
         const release = part.release ?? 0.15;
         const fi = t + e.dur;
         if (mostra.loop) {
@@ -743,7 +749,7 @@ export function createBeat({ style: styleId, bpm, seed, context: ctx }) {
     }
 
     const info = {
-        style: styleId, bpm: tempo, seed: llavor, lookahead, renderMs: null, ...composer.info,
+        style: styleId, bpm: tempo, seed: llavor, lookahead, renderMs: null, instruments: {}, ...composer.info,
     };
 
     const beat = {
