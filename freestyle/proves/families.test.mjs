@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FAMILIES, STYLES, familyBpm, pickStyle } from '../js/beat-styles.js';
+import { FAMILIES, STYLES, barSeconds, familyBpm, pickStyle } from '../js/beat-styles.js';
+import { createComposer } from '../js/beat-compose.js';
 
 test('cada estil és en una família, i en una de sola', () => {
     const repartits = Object.values(FAMILIES).flatMap(({ styles }) => styles);
@@ -40,4 +41,21 @@ test('sense BPM, és un de qualsevol del marge, i cap estil surt dos cops seguit
 
 test('si amb el BPM triat només hi arriba un estil, es repeteix', () => {
     assert.equal(pickStyle('trap', 125, 'trap').style, 'trap');
+});
+
+// La pagina compta els compassos amb barSeconds, i el beat amb els seus: si divergissin, les
+// paraules es desquadrarien sense donar cap error.
+test('un compas dura el mateix per a les paraules que per al beat, i el vers comenca quan s\'acaba la intro', () => {
+    for (const style of Object.values(STYLES)) {
+        for (const bpm of [style.bpm.min, style.bpm.default, style.bpm.max]) {
+            const composer = createComposer({ style, bpm, seed: 1 });
+            assert.ok(Math.abs(composer.barDur - barSeconds(bpm)) < 1e-9, `a ${bpm}`);
+            for (let i = 0; i < composer.info.barsIntro; i++) {
+                assert.equal(composer.next().section, 'intro');
+            }
+            const primer = composer.next();
+            assert.equal(primer.section, 'verse');
+            assert.ok(Math.abs(primer.duration - barSeconds(bpm)) < 1e-9);
+        }
+    }
 });

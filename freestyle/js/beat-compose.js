@@ -192,7 +192,8 @@ export function createComposer({ style, bpm, seed }) {
     const barsIntro = clamp(Math.round(3 / barDur), 1, 2);
 
     function* formGenerator() {
-        // Prou llarga per acabar d'arribar al compte enrere de 3 segons.
+        // Uns 3 segons, perque es el compte enrere: la primera paraula entra amb el primer
+        // cop del vers (vegeu comencarPas a freestyle.js).
         for (let i = 0; i < barsIntro; i++) {
             yield { section: 'intro', i, n: barsIntro, cycle: 0, next: 'verse' };
         }

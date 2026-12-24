@@ -1105,7 +1105,7 @@ export const STYLES = {
 /**
  * El que es tria a la pagina, i en aquest ordre. Els estils d'una familia han de tenir
  * marges de BPM que se solapin: si hi hagues un forat, amb un BPM de dins no en podria
- * sonar cap.
+ * sonar cap. El BPM nomes es pot triar a beat-test.html: a la pagina sempre es aleatori.
  */
 export const FAMILIES = {
     boombap: {
@@ -1131,6 +1131,11 @@ export function familyBpm(family) {
         min: Math.min(...marges.map(({ min }) => min)),
         max: Math.max(...marges.map(({ max }) => max)),
     };
+}
+
+/** Quants segons dura un compas de 4/4. */
+export function barSeconds(bpm) {
+    return (4 * 60) / bpm;
 }
 
 /**

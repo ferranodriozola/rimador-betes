@@ -78,9 +78,10 @@
             Una paraula .... cada pocs segons ......  i un objectiu: IMPROVISAR!
         </p>
 
-        <!-- Amb un sol raper, d'aquí només es veu el primer camp. -->
+        <!-- Amb un sol raper, les paraules per torn no surten, i els torns per raper són
+             paraules (vegeu pintarRapersTriats a js/freestyle.js). -->
         <fieldset class="grup">
-            <legend>Els rapers</legend>
+            <legend>Rapers i ritme</legend>
             <div class="camps">
                 <label class="camp">
                     <span class="camp__rotul">Quants rapers</span>
@@ -90,19 +91,25 @@
                     <span class="camp__rotul">Paraules per torn</span>
                     <input class="entrada__camp camp__valor" id="fs-per-torn" type="number" inputmode="numeric" min="1" max="20" step="1">
                 </label>
-            </div>
-        </fieldset>
-
-        <fieldset class="grup">
-            <legend>El ritme</legend>
-            <div class="camps">
-                <label class="camp">
+                <!-- Sense beat, el ritme va en segons; amb beat, en compassos. Només se'n
+                     veu un (vegeu pintarRitmeTriat a js/freestyle.js). -->
+                <label class="camp" id="fs-segons-camp">
                     <span class="camp__rotul">Segons per paraula</span>
                     <input class="entrada__camp camp__valor" id="fs-segons" type="number" inputmode="numeric" min="2" max="120" step="1">
                 </label>
+                <label class="camp" id="fs-compassos-camp" hidden>
+                    <span class="camp__rotul">Compassos per paraula</span>
+                    <select class="entrada__camp camp__valor" id="fs-compassos">
+                        <option>1</option>
+                        <option>2</option>
+                        <option>4</option>
+                        <option>8</option>
+                        <option>16</option>
+                    </select>
+                </label>
                 <label class="camp">
-                    <span class="camp__rotul" id="fs-paraules-rotul">Paraules</span>
-                    <input class="entrada__camp camp__valor" id="fs-paraules" type="number" inputmode="numeric" min="1" max="200" step="1">
+                    <span class="camp__rotul" id="fs-nombre-rotul">Paraules</span>
+                    <input class="entrada__camp camp__valor" id="fs-nombre" type="number" inputmode="numeric" min="1" max="200" step="1">
                 </label>
             </div>
             <label class="camp-marca">
@@ -113,8 +120,8 @@
         </fieldset>
 
         <!-- Opcional i apagat de sèrie: sense marcar-lo, la pàgina és la de sempre. Els
-             estils els pinta js/freestyle.js a partir de js/beat-styles.js. Amb el BPM
-             buit, és aleatori a cada sessió. -->
+             estils els pinta js/freestyle.js a partir de js/beat-styles.js. El BPM és
+             aleatori a cada sessió. -->
         <fieldset class="grup">
             <legend>El beat</legend>
             <label class="camp-marca">
@@ -122,21 +129,17 @@
                 <span>Generar beat</span>
             </label>
             <div class="beat-opcions" id="fs-beat-opcions" hidden>
+                <p class="grup__nota">Amb beat, les paraules canvien per compassos, i no per segons.</p>
                 <div class="opcions opcions--tres" id="fs-beat-estil" role="radiogroup" aria-label="Estil del beat"></div>
-                <label class="camp">
-                    <span class="camp__rotul" id="fs-bpm-rotul">BPM</span>
-                    <input class="entrada__camp camp__valor" id="fs-bpm" type="number" inputmode="numeric" step="1" placeholder="Aleatori">
-                </label>
             </div>
         </fieldset>
 
-        <!-- Quines són conegudes ho diu CONEGUDA, a eines/generar_paraules.py. El text de
-             dalt l'omple js/freestyle.js. -->
+        <!-- Els nivells els fa eines/generar_paraules.py, i quantes paraules surten de cada
+             un ho diu la taula DIFICULTAT, a js/paraules.js. El text de dalt l'omple js/freestyle.js. -->
         <fieldset class="grup">
-            <legend>Com de conegudes</legend>
+            <legend>Com de difícils</legend>
             <p class="mescla" id="fs-mescla"></p>
-            <input class="lliscador" id="fs-poc-conegudes" type="range" min="0" max="100" step="5" aria-label="Percentatge de paraules poc conegudes">
-            <p class="extrems" aria-hidden="true"><span>carrer</span><span>daguerreotip</span></p>
+            <input class="lliscador" id="fs-poc-conegudes" type="range" min="0" max="100" step="5" aria-label="Dificultat de les paraules">
         </fieldset>
 
         <fieldset class="grup">
@@ -199,6 +202,9 @@
         <!-- A qui li toca: tots els rapers en fila, i el que rapeja destacat. Amb
              un de sol no surt. L'omple js/freestyle.js. -->
         <ul class="torns" id="fs-torns" aria-label="Rapers" hidden></ul>
+        <!-- Quantes paraules del torn porta i quantes n'hi falten: un punt per paraula.
+             Amb torns d'una sola paraula no surt. -->
+        <p class="punts" id="fs-punts" role="img" hidden></p>
 
         <p class="objectiu__etiqueta" id="fs-etiqueta">Prepara't</p>
         <div class="escenari">
@@ -207,6 +213,11 @@
         </div>
         <!-- Quantes paraules hi rimen, en consonant i en central. -->
         <p class="objectiu__rimes objectiu__rimes--freestyle" id="fs-rimes" hidden></p>
+        <!-- Només amb beat: la paraula que ve, mig compàs abans que li toqui. -->
+        <p class="propera" id="fs-propera" hidden>
+            <span class="propera__rotul" id="fs-propera-rotul">&nbsp;</span>
+            <span class="propera__paraula" id="fs-propera-paraula">&nbsp;</span>
+        </p>
         <!-- El que anuncien els lectors de pantalla: només la paraula i les rimes, i
              no pas el compte enrere ni els rellotges, que canvien cada
              segon. L'omple js/freestyle.js. -->

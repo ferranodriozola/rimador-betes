@@ -11,31 +11,32 @@ function ordre(config, quantes = totalDeParaules(config)) {
 }
 
 test('una paraula per torn: el micro passa a cada paraula', () => {
-    assert.deepEqual(ordre({ rapers: 3, paraules: 2, perTorn: 1 }), [1, 2, 3, 1, 2, 3]);
+    assert.deepEqual(ordre({ rapers: 3, torns: 2, perTorn: 1 }), [1, 2, 3, 1, 2, 3]);
 });
 
-test("l'ultima volta es mes curta si les paraules no son multiple del torn", () => {
-    assert.deepEqual(ordre({ rapers: 2, paraules: 3, perTorn: 2 }), [1, 1, 2, 2, 1, 2]);
+test('tots els torns son sencers, tambe si nomes n\'hi ha un', () => {
+    assert.deepEqual(ordre({ rapers: 2, torns: 2, perTorn: 3 }), [1, 1, 1, 2, 2, 2, 1, 1, 1, 2, 2, 2]);
+    assert.deepEqual(ordre({ rapers: 2, torns: 1, perTorn: 5 }), [1, 1, 1, 1, 1, 2, 2, 2, 2, 2]);
 });
 
-test('un torn mes llarg que les paraules per raper', () => {
-    assert.deepEqual(ordre({ rapers: 2, paraules: 2, perTorn: 5 }), [1, 1, 2, 2]);
+test('amb un sol raper, cada torn es una paraula', () => {
+    assert.deepEqual(ordre({ rapers: 1, torns: 4, perTorn: 3 }), [1, 1, 1, 1]);
 });
 
 test('sense limit, els torns roden', () => {
-    const config = { rapers: 2, paraules: Infinity, perTorn: 2 };
+    const config = { rapers: 2, torns: Infinity, perTorn: 2 };
     assert.equal(totalDeParaules(config), Infinity);
     assert.deepEqual(ordre(config, 9), [1, 1, 2, 2, 1, 1, 2, 2, 1]);
 });
 
 test('tothom fa les mateixes paraules, amb qualsevol combinacio', () => {
-    for (let rapers = 1; rapers <= 8; rapers++) {
-        for (let paraules = 1; paraules <= 12; paraules++) {
+    for (let rapers = 2; rapers <= 8; rapers++) {
+        for (let torns = 1; torns <= 12; torns++) {
             for (let perTorn = 1; perTorn <= 14; perTorn++) {
                 const compte = new Array(rapers).fill(0);
-                for (const raper of ordre({ rapers, paraules, perTorn })) compte[raper - 1]++;
-                assert.deepEqual(compte, new Array(rapers).fill(paraules),
-                                 `${rapers} rapers, ${paraules} paraules, torns de ${perTorn}`);
+                for (const raper of ordre({ rapers, torns, perTorn })) compte[raper - 1]++;
+                assert.deepEqual(compte, new Array(rapers).fill(torns * perTorn),
+                                 `${rapers} rapers, ${torns} torns de ${perTorn}`);
             }
         }
     }

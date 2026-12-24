@@ -30,9 +30,8 @@
 
 /* Els controls del beat són els de sempre, i aquí només hi ha l'aire entre ells. */
 .beat-opcions { margin-top: 12px; }
-.beat-opcions .camp { margin-top: 12px; }
 
-/* El lliscador de paraules conegudes, amb un exemple a cada punta. */
+/* El lliscador de com de difícils són les paraules. */
 .mescla {
     margin: 0;
     text-align: center;
@@ -49,17 +48,13 @@
     cursor: pointer;
 }
 
-.extrems {
-    display: flex;
-    justify-content: space-between;
-    margin: 0;
-    font-size: 0.8rem;
-    color: var(--text-fluix);
-}
-
 /* Al mòbil, un rètol de dues línies al costat d'un d'una deixava els dos camps a
    alçades diferents. */
 .camps { align-items: end; }
+
+/* Un <select> no fa cas del line-height, i quedava una mica més baix que els camps del
+   costat: la línia de text més els marges i la vora de .entrada__camp. */
+select.camp__valor { height: calc(1.05rem * 1.5 + 24px); }
 
 /* EL COLOR DE CADA RAPER, a la seva pastilla i a tota la pàgina quan li toca: el
    canvi de torn s'ha de veure de lluny i de cua d'ull, sense llegir res. Com
@@ -122,6 +117,27 @@ body[data-color] .objectiu__rimes--freestyle {
     transform: scale(1.1);
 }
 
+/* Un punt per cada paraula del torn: plens els que ja porta, i més gros el d'ara. Van
+   amb el color del text i no pas amb el del raper, que és el del fons. */
+.punts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin: 0 0 18px;
+}
+
+.punts span {
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--text-raper);
+    border-radius: 50%;
+    transition: transform 0.2s ease;
+}
+
+.punts .punt--ple { background: var(--text-raper); }
+.punts .punt--ara { transform: scale(1.4); }
+
 /* La paraula i el rètol de la pausa a sobre. L'alçada mínima és perquè la
    pantalla no balli quan es passa d'una paraula curta a una de llarga que fa
    dues línies. */
@@ -166,7 +182,8 @@ body[data-color] .objectiu__rimes--freestyle {
 /* En pausa no es veu ni la paraula ni la terminació de sota, que la delataria.
    Amb visibility i no pas amb display, perquè la pantalla no es mogui. */
 .generador--pausa .objectiu,
-.generador--pausa .objectiu__rimes--freestyle { visibility: hidden; }
+.generador--pausa .objectiu__rimes--freestyle,
+.generador--pausa .propera { visibility: hidden; }
 
 .pausa-rotul {
     position: absolute;
@@ -210,6 +227,48 @@ body[data-color] .objectiu__rimes--freestyle {
    trossos. No es diu .transcripcio a posta: aquella classe (css/fonts.scss) és
    la lletra del cercador, i aquí ha de ser la mateixa que al joc. */
 .objectiu__terminacio { font-weight: normal; }
+
+/* La paraula que ve, amb beat. Quan no es veu continua ocupant el seu lloc, i la línia
+   fa sempre la mateixa alçada, perquè els botons de sota no ballin. Blanca, o del
+   color del raper que ve si passa el micro. Les llargues s'encongeixen com a
+   .objectiu--freestyle. */
+.propera {
+    visibility: hidden;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 auto 22px;
+    padding: 4px 18px;
+    text-align: center;
+    color: #000;
+    background: #fff;
+    border: 2px solid #000;
+    border-radius: 8px;
+}
+
+.propera[data-color] {
+    color: var(--text-raper);
+    background: var(--raper);
+}
+
+.propera--visible {
+    visibility: visible;
+    animation: rebotar 0.3s ease both;
+}
+
+.propera__rotul {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: bold;
+}
+
+.propera__paraula {
+    display: block;
+    font-family: var(--tipus-titol);
+    font-size: min(1.8rem,
+                   calc((min(100vw, 640px) - 90px) / (var(--lletres, 1) * 0.55)));
+    line-height: 2.4rem;
+    letter-spacing: 1px;
+}
 
 /* El rellotge del mig del marcador: quants segons falten per a la paraula
    següent. */

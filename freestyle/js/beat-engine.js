@@ -407,6 +407,7 @@ export function createBeat({ style: styleId, bpm, seed, context: ctx }) {
     let wantsPause = false;
     let timer = null;
     let nextBarTime = 0;
+    let startTime = 0;          // quan sona el primer cop, en el rellotge del context
     let queue = [];
     let head = 0;
     let lastBar = null;
@@ -691,6 +692,7 @@ export function createBeat({ style: styleId, bpm, seed, context: ctx }) {
         // Que no quedi aturat: si l'ultim beat acabava just ara, ell l'hauria suspes.
         if (!offline && ctx.state !== 'running') ctx.resume().catch(() => {});
         nextBarTime = ctx.currentTime + 0.12;
+        startTime = nextBarTime;
         if (sounds.fx.vinyl) {
             vinylSource = ctx.createBufferSource();
             vinylSource.buffer = sounds.fx.vinyl;
@@ -784,6 +786,17 @@ export function createBeat({ style: styleId, bpm, seed, context: ctx }) {
                 startTimer();
             };
             ctx.resume().then(repren, repren);
+        },
+
+        /**
+         * Quants segons falten perque se SENTI el primer cop del compas `n` (el 0 es el
+         * primer de la intro, i l'1,5 es la meitat del segon). Mentre es fan els sons, com si comences ara mateix. Es null
+         * si el rellotge de l'audio esta aturat i, per tant, no es pot saber.
+         */
+        secondsToBar(n) {
+            if (state === 'preparing' || state === 'ready') return n * composer.barDur;
+            if (state !== 'running' || ctx.state !== 'running') return null;
+            return startTime + n * composer.barDur + (ctx.outputLatency || 0) - ctx.currentTime;
         },
 
         /**

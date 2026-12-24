@@ -1,7 +1,7 @@
 # El Freestyle
 
 `rimador.cat/freestyle/`, que **no és un joc**: és un generador de paraules per a
-qui fa freestyle. Cada X segons en surt una de nova en gran, amb la caixa groga de la
+qui fa freestyle. Cada X segons (o cada uns quants compassos, amb beat) en surt una de nova en gran, amb la caixa groga de la
 partida, i a sota quantes paraules hi rimen. No hi ha cap camp de text, ni punts, ni classificació. Surt al menú del lloc (`js/menu.js`), però no a la portada del joc;
 és al `sitemap.xml` i es pot indexar. Opcionalment, hi sona un beat generat en
 directe (vegeu [El beat](#el-beat)).
@@ -49,15 +49,16 @@ Abans de començar es tria:
 |---|---|---|
 | Quants rapers | 1 a 8 | 1 |
 | Paraules per torn | 1 a 20, amb 2 rapers o més | 1 |
-| Segons per paraula | 2 a 120 | 15 |
-| Paraules (**per raper**, si n'hi ha més d'un) | 1 a 200, o **sense límit** | 6 |
-| Com de conegudes | de 0 a 100 % de paraules poc conegudes, de 5 en 5 | 0 % |
+| Segons per paraula, **sense beat** | 2 a 120 | 15 |
+| Compassos per paraula, **amb beat** | 1, 2, 4, 8 o 16 | 4 |
+| Paraules (o **torns per raper**, si n'hi ha més d'un) | 1 a 200, o **sense límit** | sense límit |
+| Com de difícils | de 0 a 100 % de dificultat, de 5 en 5 | 0 % |
 | Quines paraules | agudes, planes, esdrúixoles: una o més | totes tres |
-| Generar beat | apagat o encès, amb estil i BPM (buit: aleatori) | apagat |
+| Generar beat | apagat o encès, amb estil | apagat |
 
-La pantalla diu **quant durarà** (paraules × segons) i quantes paraules hi ha amb
-aquells filtres. Els ajustos es recorden en el
-navegador (`localStorage['rimador.joc.freestyle.v4']`).
+La pantalla diu **quant durarà** (paraules × segons, o fins que l'aturis) i quantes paraules hi ha amb
+aquells filtres. Amb beat en diu un marge, perquè el BPM no se sap fins que comença. Els ajustos es recorden en el
+navegador (`localStorage['rimador.joc.freestyle.v5']`).
 
 **Els torns.** Amb més d'un raper, damunt de la paraula hi ha una fila amb tots
 («Raper 1», «Raper 2»…) i el que rapeja destacat, ja des del compte enrere. Cada raper té un
@@ -65,10 +66,12 @@ color (`data-color`, a `freestyle.scss`), i tota la pàgina es pinta del color d
 té el micro, perquè el canvi es vegi de lluny. El primer sempre és el rosa, i els
 altres es reparteixen a sorts quan es prem «Comença»; amb «Una altra», cadascú
 conserva el seu. «Paraules per torn»
-diu quantes en fa cadascú abans de passar el micro. Tothom en fa les mateixes: si
-les paraules per raper no són múltiple de les del torn, l'última volta és més curta
-per a tots (5 per raper en torns de 2 són voltes de 2, 2 i 1). El marcador compta
-el total de la sessió. Amb un sol raper no surt res de tot això.
+diu quantes en fa cadascú abans de passar el micro. Amb més d'un raper, el límit es
+compta en torns i no en paraules, a posta: així cap torn no queda escapçat i tothom en fa
+les mateixes (2 rapers amb 3 torns de 4 paraules en són 24). El marcador compta
+el total de la sessió. Sota la fila de rapers hi ha un **punt per cada
+paraula del torn**: els plens són les que ja porta el que rapeja (el més gros, la d'ara), i
+els buits, les que li falten. Amb torns d'una paraula no surten. Amb un sol raper no surt res de tot això.
 
 Durant la sessió, el marcador du **dos rellotges**: quants segons falten perquè
 canviï la paraula (el mateix que diu la barra) i quanta estona fa que
@@ -86,28 +89,44 @@ totes les seves rimes, en el dialecte que hi tingui triat cadascú.
 ## Les paraules
 
 Surten **per freqüència, i no per rimes**. Per això no es demana ni el dialecte ni si la
-rima és assonant o consonant. Són els noms i els adjectius del diccionari, en dos grups segons quantes
-vegades surt el seu lema al CTILC, el corpus de l'IEC:
+rima és assonant o consonant. Són els noms i els adjectius del diccionari, ordenats de la
+més freqüent a la menys segons el CTILC, el corpus de l'IEC, i partits en **cinc nivells
+iguals**:
 
-| grup | ocurrències del lema | exemples |
-|---|---|---|
-| Conegudes | 380 o més (3 per milió) | carrer, etiqueta, brusa |
-| Poc conegudes | menys de 380 | daguerreotip, adalil, hirsut |
+| nivell | exemples |
+|---|---|
+| 1 | carrer, etiqueta, brusa |
+| 2 | daguerreotip, homicida, bunyol |
+| 3 | adalil, enòlegs, hemicicles |
+| 4 | histidina, ferodo, joguinosa |
+| 5 | dismutació, còccids, castellut |
 
-Compta el lema i no la forma perquè «arrencades» surt poc, però la coneix tothom. Si la
-forma mateixa no arriba a 13 ocurrències, no surt mai. Els llindars són `CONEGUDA` i
-`MINIM`, a `eines/generar_paraules.py`, i la capçalera explica quines paraules hi entren i
-per què.
+Cada paraula hi va per les seves ocurrències, i no per les del lema: «arrencada» és del
+nivell 1 i «arrencades», del 2. No hi ha cap llindar, o sigui que els nivells s'ajusten sols
+quan canvien les dades. **Les que tenen 0 ocurrències van a part**: no compten per fer els
+nivells, i només surten amb un 100 % de dificultat, barrejades amb les del nivell 5. La
+capçalera d'`eines/generar_paraules.py` explica quines paraules hi entren i per què.
 
 ```bash
 python3 freestyle/eines/generar_paraules.py
 ```
 
 Cal tornar-lo a executar quan canvia `diccionaris/ctilc/frequencies.txt` o el diccionari.
-El **lliscador** diu quin percentatge de la sessió han de ser poc conegudes, i es compleix
-arrodonit a paraules senceres: de sis, un 10 % n'és una i un 5 %, cap. Sense límit, es
-reparteix de cent en cent. L'ordre és a l'atzar, i de cada grup no es repeteix cap paraula
-fins que han sortit totes. No es mira que dues de seguides no rimin entre elles.
+
+El **lliscador** diu com de difícil és la sessió. Quantes paraules surten de cada nivell ho
+diu la taula `DIFICULTAT`, a dalt de `js/paraules.js`, que **s'edita a mà**: una fila per
+posició del lliscador, amb cinc números que han de sumar 100. Després de tocar-la, passa les
+proves, que comproven que hi siguin totes les files i que sumin.
+
+Es compleix arrodonit a paraules senceres, i sense límit es reparteix de cent en cent.
+**Cada nivell va escampat per tota la sessió**, perquè no s'ajuntin totes les difícils: si de
+cada cent n'hi ha vint de cada nivell, de cada cinc paraules n'hi ha una de cada un. Dins de
+cada tram l'ordre és a l'atzar; si no, amb dos rapers totes les difícils podrien tocar al
+mateix. De cada nivell no es repeteix cap paraula fins que han sortit totes. No es mira que
+dues de seguides no rimin entre elles.
+
+Les **paraules possibles** que diu la pantalla són la suma dels nivells que no tenen un 0 a
+la fila. Com que tots els nivells fan el mateix, moltes posicions en donen les mateixes.
 
 **Quantes hi rimen.** Sota la paraula hi surt «Hi ha 45 paraules que rimen amb \\aðə\\»,
 sempre en consonant i en central. El número és del diccionari i l'apèndix, comptat com al
@@ -117,16 +136,16 @@ paraules no rimen amb cap altra, i llavors diu «No hi ha cap paraula que rimi a
 
 > ⚠️ **`freestyle/dades/` és fora del git**, perquè surt de les dades de l'IEC i cal el seu
 > permís per publicar-les (vegeu `diccionaris/README.md`). Al navegador només hi arriba el
-> grup de cada paraula, mai la xifra. **Mentre no hi sigui, el Freestyle publicat no pot
-> donar cap paraula**: no despleguis aquests canvis abans de tenir el permís i de treure
-> `freestyle/dades/` del `.gitignore`.
+> nivell de cada paraula, i no la xifra (tret de les de 0, que van a part). **Mentre no hi
+> sigui, el Freestyle publicat no pot donar cap paraula**: no despleguis aquests canvis
+> abans de tenir el permís i de treure `freestyle/dades/` del `.gitignore`.
 
 ## El beat
 
 Amb **Generar beat** marcat, la sessió sona amb un beat sintetitzat al moment al
 navegador, sense cap mostra ni fitxer d'àudio: tot surt de `beat-synth.js`. Les
-paraules no en saben res: el beat va al seu BPM, i el temps de cada paraula és el de
-sempre. **Sense marcar, la pàgina és la de sempre** i el motor ni es baixa: només
+paraules hi van a l'hora (vegeu [Les paraules i els compassos](#les-paraules-i-els-compassos)).
+**Sense marcar, la pàgina va en segons** i el motor ni es baixa: només
 `beat-styles.js`, que fa falta per pintar les opcions.
 
 A la pàgina es tria una **família**, i cada sessió fa sonar un dels seus estils, a
@@ -138,8 +157,9 @@ l'atzar i sense repetir el de la sessió d'abans:
 | Trap | 120 a 170 | Clàssic, Drill |
 | Festa | 86 a 128 | G-funk, Old school, Dembow |
 
-Amb el BPM buit, a cada sessió és un d'aleatori dins del marge de l'estil. Si en tries un, només poden sonar els estils que hi
-arriben: a 70, de la família Boom bap, només el Jazz rap. Les famílies són a `FAMILIES`,
+El BPM no es tria: a cada sessió és un d'aleatori dins del marge de l'estil. Només es pot
+triar a `beat-test.html`, i llavors només poden sonar els estils que hi arriben: a 70, de la
+família Boom bap, només el Jazz rap. Les famílies són a `FAMILIES`,
 al final de `beat-styles.js`; el motor no en sap res i només coneix els estils:
 
 | estil | BPM a `beat-test.html` | marge | swing |
@@ -155,11 +175,31 @@ al final de `beat-styles.js`; el motor no en sap res i només coneix els estils:
 
 Durant la sessió, cada cosa de la pàgina fa el que toca: **Comença** crea o reprèn
 l'`AudioContext` dins del clic (fora d'un gest, el navegador el deixaria mut) i el beat
-arrenca amb el compte enrere, perquè quan surti la primera paraula ja s'hi sigui a
+arrenca amb el compte enrere, que és la intro: quan surt la primera paraula ja s'hi és a
 dins. La **pausa** atura el rellotge d'àudio, o sigui que torna exactament on era.
 En **acabar**, un últim cop al temps següent i la
 cua que s'apaga. A cada sessió, una llavor nova, que surt a la consola en nivell
 `debug`: la mateixa llavor dona exactament el mateix beat.
+
+### Les paraules i els compassos
+
+Amb beat, cada paraula dura uns quants compassos i no uns segons, i canvia amb el
+primer cop d'un compàs. La primera entra amb el del vers, que és quan entra la bateria. Les
+altres **s'avisen mig compàs abans**, en petit i a sota: «Després: glacera», i si passa el
+micro, «Després, Raper 2», del seu color. Són dues coses a part a posta: si la paraula només
+canviés a temps, s'hauria de començar a rapejar sense saber-la, i si canviés abans, es
+perdria la que encara s'està rimant. No es fa al revés (triar els segons i buscar-hi un BPM) perquè hi hauria
+molt poc per triar: amb 15 s, un boom bap només podria anar a 64, 80 o 96. Els valors són
+potències de dos perquè els blocs del beat són de 8 compassos: amb 1, 2 o 4, cada tornada
+entra amb una paraula nova. Amb 8 o 16 també, fins al primer *break*, que és de 4.
+
+- **Mana el rellotge de l'àudio.** A cada tic, `freestyle.js` demana al beat quants segons
+  falten per al compàs on s'acaba la paraula (`secondsToBar`), i així tampoc no es
+  desquadra després d'una pausa. Compta la latència de la sortida, si el navegador la diu.
+- **El compte enrere és la intro**, d'un compàs o de dos (a partir de 120 BPM), i són quatre
+  cops iguals: 4, 3, 2, 1. No comença fins que els sons del beat són fets.
+- **Si l'àudio no corre o el beat peta**, les paraules segueixen al mateix ritme amb el
+  rellotge del sistema.
 
 ### Què canvia d'una sessió a l'altra
 

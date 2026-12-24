@@ -8,8 +8,8 @@
 // NO TOCA RES DEL JOC: ni la classificacio, ni els records, ni l'adreca. Els
 // ajustos es recorden en aquest navegador i prou.
 //
-// LES PARAULES ES TRIEN PER FREQUENCIA, i no per rimes: un lliscador diu quin
-// percentatge en vols de poc conegudes (vegeu paraules.js). Per aixo la pagina no
+// LES PARAULES ES TRIEN PER FREQUENCIA, i no per rimes: un lliscador diu com de
+// dificils les vols, del 0 al 100 % (vegeu paraules.js). Per aixo la pagina no
 // demana ni el dialecte ni si la rima es assonant o consonant: quantes paraules rimen
 // amb cadascuna es diu sempre en consonant i en central. Les que compleixen els filtres es barregen a cada
 // sessio, i NO SE'N REPETEIX CAP fins que han sortit totes.
@@ -18,11 +18,15 @@
 // l'aturis: quan s'acaba la llista, torna a comencar.
 //
 // AMB MES D'UN RAPER, les paraules es reparteixen per torns i una fila
-// («Raper 1», «Raper 2»...) diu a qui li toca. Llavors "Paraules" son les de cadascu, i no el total: qui
-// vulgui el total l'ha de demanar a totalDeParaules (vegeu torns.js).
+// («Raper 1», «Raper 2»...) diu a qui li toca. Llavors el limit es compta en torns de
+// cadascu, i no en paraules: qui vulgui el total l'ha de demanar a totalDeParaules
+// (vegeu torns.js).
 //
-// EL BEAT es opcional, i va a part de les paraules: te el seu propi BPM i no sap res
-// del temps de cada paraula. Tot el que fa aqui es engegar-lo, aturar-lo i posar-lo en
+// EL BEAT es opcional, i te el seu propi BPM, un d'aleatori a cada sessio. Sense beat, cada
+// paraula dura uns segons; amb beat, uns COMPASSOS, i qui mana es el rellotge de l'audio:
+// el compte enrere es la intro, i les paraules canvien amb el primer cop d'un compas (vegeu
+// tic). Mig compas abans, la que ve surt en petit, que qui rapeja no hagi de comencar sense
+// saber-la ni perdi abans d'hora la que encara rima (vegeu AVANC i pintarPropera). El beat no sap res de les paraules: aqui nomes s'engega, s'atura i es posa en
 // pausa alhora que la sessio. El motor (beat-engine.js i companyia) nomes es baixa si
 // algu marca la casella: qui no en vol, no paga res. Si el beat peta, les paraules
 // segueixen igual (vegeu engegarBeat).
@@ -35,7 +39,7 @@ import { barrejar } from '../../joc/js/bosses.js?v=dev';
 import { llavorNova } from '../../joc/js/personalitzat.js?v=dev';
 import { formatarTemps } from '../../joc/js/motor.js?v=dev';
 import * as ui from '../../joc/js/ui.js?v=dev';
-import { FAMILIES, DEFAULT_FAMILY, familyBpm, pickStyle } from './beat-styles.js?v=dev';
+import { FAMILIES, DEFAULT_FAMILY, barSeconds, familyBpm, pickStyle } from './beat-styles.js?v=dev';
 import { carregarParaules, grupsDe, repartir, tiraDeParaules } from './paraules.js?v=dev';
 import { raperDe, totalDeParaules } from './torns.js?v=dev';
 
@@ -43,21 +47,29 @@ import { raperDe, totalDeParaules } from './torns.js?v=dev';
 // mes de dos minuts ja no es freestyle, es escriure una canco.
 const LIMITS = {
     segons: { min: 2, max: 120 },
-    paraules: { min: 1, max: 200 },
+    torns: { min: 1, max: 200 },
     // Vuit, que son els colors que hi ha a freestyle.scss (data-color).
     rapers: { min: 1, max: 8 },
     perTorn: { min: 1, max: 20 },
     pocConegudes: { min: 0, max: 100 },
 };
 
+// Els del <select> de l'index.html. Potencies de dos perque els blocs del beat son de 8
+// compassos: amb 1, 2 o 4, cada tornada entra amb una paraula nova.
+const COMPASSOS_VALIDS = [1, 2, 4, 8, 16];
+
 const PER_DEFECTE = {
     segons: 15,
-    paraules: 6,
+    compassos: 4,           // nomes amb beat
+    torns: Infinity,        // sense limit de paraules
     rapers: 1,
     perTorn: 1,
-    pocConegudes: 0,        // el percentatge
+    pocConegudes: 0,        // el percentatge de dificultat
     accents: [1, 2, 3],
 };
+
+// Els que surten al camp quan es treu el "Sense limit".
+const TORNS_AMB_LIMIT = 6;
 
 const ACCENTS_VALIDS = [1, 2, 3];
 
@@ -65,9 +77,20 @@ const ACCENTS_VALIDS = [1, 2, 3];
 // agafar el micro.
 const COMPTE_ENRERE = 3;
 
-// v4: les paraules es trien per frequencia i no pas per rimes, i l'estil del beat es
-// una familia. El que hi havia desat a la v3 parlava d'una altra cosa.
-const CLAU_AJUSTOS = 'rimador.joc.freestyle.v4';
+// Amb beat, el compte enrere es la intro (un compas o dos) i son quatre cops iguals: 4, 3,
+// 2, 1. Aixi sempre cauen damunt d'un temps.
+const COPS_DE_LA_INTRO = 4;
+
+// Amb beat, amb quanta antelacio surt en petit la paraula que ve. En compassos.
+const AVANC = 0.5;
+
+// Cada quants ms es mira el rellotge. Prou sovint perque el canvi de paraula es vegi
+// alhora que se sent el temps on cau.
+const TIC_MS = 25;
+
+// v5: el limit es compta en torns i no pas en paraules, i de serie no n'hi ha. El que hi
+// havia desat a la v4 parlava d'una altra cosa.
+const CLAU_AJUSTOS = 'rimador.joc.freestyle.v5';
 
 const estat = {
     config: null,
@@ -79,8 +102,12 @@ const sessio = {
     colors: [],             // el color (data-color) de cada raper
     paraules: null,         // la tira d'on surten (vegeu tiraDeParaules)
     sortides: [],           // les que ja s'han ensenyat
+    propera: null,          // la que ve, si ja s'ha avisat
     pas: -1,                // -1 = el compte enrere; 0.. = quina paraula es a la pantalla
+    segons: 0,              // el que dura cada paraula; amb beat, segons el BPM
+    avanc: 0,               // amb beat, els segons que fa l'AVANC
     durada: 0,              // segons del pas que corre
+    compasFinal: 0,         // amb beat, el compas on s'acaba el pas que corre
     instantFinal: 0,
     restantsEnPausa: null,  // ms que li quedaven al pas; si no es null, esta en pausa
     temporitzador: null,
@@ -98,7 +125,6 @@ let contextBeat = null;
 let motorBeat = null;       // la promesa de l'import, que nomes es fa una vegada
 let beatActual = null;
 let ultimEstil = null;      // el de l'ultim beat, per no repetir-lo a la sessio seguent
-let peticioBeat = 0;        // com a peticioBloqueig: el motor pot contestar tard
 
 // Mentre una sessio s'esta preparant (les paraules, si encara es baixen), una segona
 // crida a comencarSessio -un doble clic- deixaria dos intervals a la vegada, i nomes
@@ -111,13 +137,14 @@ const el = {};
 
 const NOMS = [
     'pantalla-ajustos', 'pantalla-generador', 'pantalla-fi',
-    'fs-rapers', 'fs-per-torn', 'fs-per-torn-camp', 'fs-paraules-rotul',
-    'fs-segons', 'fs-paraules', 'fs-sense-limit', 'fs-durada',
-    'fs-beat', 'fs-beat-opcions', 'fs-beat-estil', 'fs-bpm', 'fs-bpm-rotul',
+    'fs-rapers', 'fs-per-torn', 'fs-per-torn-camp', 'fs-nombre-rotul',
+    'fs-segons', 'fs-segons-camp', 'fs-compassos', 'fs-compassos-camp', 'fs-nombre', 'fs-sense-limit', 'fs-durada',
+    'fs-beat', 'fs-beat-opcions', 'fs-beat-estil',
     'fs-mescla', 'fs-poc-conegudes', 'fs-accents',
     'fs-recompte', 'fs-avis', 'fs-comencar',
-    'fs-comptador', 'fs-seguent', 'fs-temps', 'fs-barra', 'fs-torns', 'fs-etiqueta',
+    'fs-comptador', 'fs-seguent', 'fs-temps', 'fs-barra', 'fs-torns', 'fs-punts', 'fs-etiqueta',
     'fs-paraula', 'fs-pausa-rotul', 'fs-rimes', 'fs-locutor',
+    'fs-propera', 'fs-propera-rotul', 'fs-propera-paraula',
     'fs-pausa', 'fs-atura',
     'fs-fi-titol', 'fs-fi-total', 'fs-fi-text', 'fs-fi-llista', 'fs-una-altra',
     'fs-ajustos',
@@ -147,9 +174,9 @@ for (const nom of NOMS) {
 }
 marquesAccents = ui.grupMarques(el.fsAccents, 'accent', () => refrescarAjustos());
 pintarEstils();
-opcionsEstil = ui.grupOpcions(el.fsBeatEstil, 'estil', triarEstil);
+opcionsEstil = ui.grupOpcions(el.fsBeatEstil, 'estil', () => refrescarAjustos());
 
-for (const camp of [el.fsRapers, el.fsPerTorn, el.fsSegons, el.fsParaules, el.fsBpm,
+for (const camp of [el.fsRapers, el.fsPerTorn, el.fsSegons, el.fsCompassos, el.fsNombre,
     el.fsPocConegudes]) {
     camp.addEventListener('input', () => refrescarAjustos());
     // En marxar del camp, el formulari ensenya el que s'usara de debo: 500
@@ -159,11 +186,11 @@ for (const camp of [el.fsRapers, el.fsPerTorn, el.fsSegons, el.fsParaules, el.fs
 }
 el.fsSenseLimit.addEventListener('change', () => {
     const senseLimit = el.fsSenseLimit.checked;
-    el.fsParaules.disabled = senseLimit;
+    el.fsNombre.disabled = senseLimit;
     // Tornant a posar limit amb el camp buit, la sessio es quedaria sense final
     // sense que ho digues res: hi escrivim el nombre de sempre.
-    if (!senseLimit && el.fsParaules.value === '') {
-        el.fsParaules.value = String(PER_DEFECTE.paraules);
+    if (!senseLimit && el.fsNombre.value === '') {
+        el.fsNombre.value = String(TORNS_AMB_LIMIT);
     }
     refrescarAjustos();
 });
@@ -250,37 +277,35 @@ function nomDeRaper(raper) {
     return `Raper ${raper + 1}`;
 }
 
-/**
- * El beat: apagat si no s'ha dit el contrari, i el BPM dins del marge de la familia. Un
- * BPM null vol dir aleatori, un de nou a cada sessio (vegeu pickStyle a beat-styles.js).
- */
+/** El beat: apagat si no s'ha dit el contrari. */
 function beatNet(cru) {
     const dades = cru || {};
-    const estil = FAMILIES[dades.estil] ? dades.estil : DEFAULT_FAMILY;
     return {
         actiu: dades.actiu === true,
-        estil,
-        bpm: enterEntre(dades.bpm, familyBpm(estil), null),
+        estil: FAMILIES[dades.estil] ? dades.estil : DEFAULT_FAMILY,
     };
 }
 
 /**
  * Deixa els ajustos en condicions, vinguin del formulari o del localStorage:
- * valors dins dels limits i accents sense repetits. El nombre de paraules tambe pot
+ * valors dins dels limits i accents sense repetits. El nombre de torns tambe pot
  * ser infinit: es desa com a null (el JSON no sap que es l'Infinity) i aqui torna a
  * ser infinit.
  */
 function netejar(cru) {
     const dades = cru || {};
-    const senseLimit = dades.paraules === Infinity || dades.paraules === null;
+    const senseLimit = dades.torns === Infinity || dades.torns === null;
 
     return {
         rapers: enterEntre(dades.rapers, LIMITS.rapers, PER_DEFECTE.rapers),
         perTorn: enterEntre(dades.perTorn, LIMITS.perTorn, PER_DEFECTE.perTorn),
         segons: enterEntre(dades.segons, LIMITS.segons, PER_DEFECTE.segons),
-        paraules: senseLimit
+        compassos: COMPASSOS_VALIDS.includes(Number(dades.compassos))
+            ? Number(dades.compassos)
+            : PER_DEFECTE.compassos,
+        torns: senseLimit
             ? Infinity
-            : enterEntre(dades.paraules, LIMITS.paraules, PER_DEFECTE.paraules),
+            : enterEntre(dades.torns, LIMITS.torns, PER_DEFECTE.torns),
         pocConegudes: enterEntre(
             dades.pocConegudes, LIMITS.pocConegudes, PER_DEFECTE.pocConegudes),
         accents: accentsNets(dades.accents),
@@ -310,26 +335,27 @@ function omplirFormulari(config) {
     el.fsRapers.value = String(config.rapers);
     el.fsPerTorn.value = String(config.perTorn);
     el.fsSegons.value = String(config.segons);
-    el.fsSenseLimit.checked = config.paraules === Infinity;
-    el.fsParaules.value = config.paraules === Infinity ? '' : String(config.paraules);
-    el.fsParaules.disabled = config.paraules === Infinity;
+    el.fsCompassos.value = String(config.compassos);
+    el.fsSenseLimit.checked = config.torns === Infinity;
+    el.fsNombre.value = config.torns === Infinity ? '' : String(config.torns);
+    el.fsNombre.disabled = config.torns === Infinity;
     el.fsPocConegudes.value = String(config.pocConegudes);
 
-    const { actiu, estil, bpm } = config.beat;
-    const marge = familyBpm(estil);
-    el.fsBeat.checked = actiu;
-    el.fsBeatOpcions.hidden = !actiu;
-    el.fsBpm.min = String(marge.min);
-    el.fsBpm.max = String(marge.max);
-    el.fsBpm.value = bpm === null ? '' : String(bpm);
-    el.fsBpmRotul.textContent = `BPM (de ${marge.min} a ${marge.max})`;
+    el.fsBeat.checked = config.beat.actiu;
+    el.fsBeatOpcions.hidden = !config.beat.actiu;
 }
 
 /** Amb un sol raper no hi ha torns: el formulari es queda com si no hi fossin. */
 function pintarRapersTriats({ rapers }) {
     const sol = rapers === 1;
     el.fsPerTornCamp.hidden = sol;
-    el.fsParaulesRotul.textContent = sol ? 'Paraules' : 'Paraules per raper';
+    el.fsNombreRotul.textContent = sol ? 'Paraules' : 'Torns per raper';
+}
+
+/** Segons o compassos: nomes es veu el que mana. L'altre conserva el valor que tenia. */
+function pintarRitmeTriat({ beat }) {
+    el.fsSegonsCamp.hidden = beat.actiu;
+    el.fsCompassosCamp.hidden = !beat.actiu;
 }
 
 /** Una opcio per familia d'estils. */
@@ -350,39 +376,24 @@ function pintarEstils() {
 }
 
 /**
- * Triar un estil torna a deixar el BPM en aleatori, que el d'un altre no hi te res a
- * veure. El mateix estil no fa res: es el que passa en arrencar, quan `seleccionar`
- * torna a marcar el que hi havia desat, amb el BPM que tenia.
- */
-function triarEstil(estil) {
-    if (!estat.config || estil === estat.config.beat.estil) return;
-    estat.config = netejar({
-        ...estat.config,
-        beat: { ...estat.config.beat, estil, bpm: null },
-    });
-    omplirFormulari(estat.config);
-}
-
-/**
  * El que hi ha escrit al formulari. Els camps BUITS no s'hi posen, com a
  * llegirPersonalitzat de ui.js: mentre s'escriu un numero el camp passa per
- * buit, i el valor no ha de saltar al minim entremig. El BPM si, que buit vol dir
- * aleatori.
+ * buit, i el valor no ha de saltar al minim entremig.
  */
 function llegirFormulari() {
     const dades = {
         pocConegudes: el.fsPocConegudes.value,
         accents: marquesAccents.valor(),
+        compassos: el.fsCompassos.value,
     };
     if (el.fsRapers.value !== '') dades.rapers = el.fsRapers.value;
     if (el.fsPerTorn.value !== '') dades.perTorn = el.fsPerTorn.value;
     if (el.fsSegons.value !== '') dades.segons = el.fsSegons.value;
-    if (el.fsSenseLimit.checked) dades.paraules = Infinity;
-    else if (el.fsParaules.value !== '') dades.paraules = el.fsParaules.value;
+    if (el.fsSenseLimit.checked) dades.torns = Infinity;
+    else if (el.fsNombre.value !== '') dades.torns = el.fsNombre.value;
     dades.beat = {
         actiu: el.fsBeat.checked,
         estil: opcionsEstil.valor(),
-        bpm: el.fsBpm.value,
     };
     return dades;
 }
@@ -392,13 +403,15 @@ async function refrescarAjustos() {
     const config = netejar({ ...estat.config, ...llegirFormulari() });
     estat.config = config;
     pintarRapersTriats(config);
+    pintarRitmeTriat(config);
     pintarDurada(config);
     pintarMescla(config);
 
     try {
         const dades = await carregarParaules();
         // L'estat.config i no pas el config: mentre es baixaven, pot haver canviat.
-        pintarRecompte(grupsDe(dades, estat.config.accents), estat.config);
+        const { accents, pocConegudes } = estat.config;
+        pintarRecompte(grupsDe(dades, accents, pocConegudes), estat.config);
     } catch (error) {
         // Sense paraules no hi ha res a comptar; el boto es queda actiu i, si de debo
         // no es poden baixar, ja ho dira l'avis.
@@ -420,26 +433,52 @@ function durada(total) {
     return trossos.join(' ');
 }
 
+/** El que dura cada paraula, tal com s'ha triat: "15 s" o, amb beat, "4 compassos". */
+function ritmeTriat({ segons, compassos, beat }) {
+    if (!beat.actiu) return `${segons} s`;
+    return `${compassos} ${compassos === 1 ? 'compàs' : 'compassos'}`;
+}
+
+/** El minim i el maxim de segons per paraula. Amb beat, el BPM no se sap fins que comença. */
+function margeDeSegons({ segons, compassos, beat }) {
+    if (!beat.actiu) return [segons, segons];
+    const { min, max } = familyBpm(beat.estil);
+    return [compassos * barSeconds(max), compassos * barSeconds(min)];
+}
+
 function pintarDurada(config) {
-    const { segons, paraules, rapers } = config;
-    if (paraules === Infinity) {
+    const { torns, rapers, perTorn, beat } = config;
+    const ritme = ritmeTriat(config);
+    const [minim, maxim] = margeDeSegons(config);
+    if (torns === Infinity) {
         const quan = document.createElement('strong');
         quan.textContent = "fins que l'aturis";
+        const decimal = (n) => n.toLocaleString('ca-ES', { maximumFractionDigits: 1 });
+        const enSegons = beat.actiu
+            ? `: entre ${decimal(minim)} i ${decimal(maxim)} s, segons el beat`
+            : '';
         el.fsDurada.replaceChildren(
-            'La sessió durarà ', quan, ` (una paraula cada ${segons} s)`);
+            'La sessió durarà ', quan, ` (una paraula cada ${ritme}${enSegons})`);
         return;
     }
+    const quantes = totalDeParaules(config);
     const total = document.createElement('strong');
-    total.textContent = durada(segons * totalDeParaules(config));
+    total.textContent = beat.actiu
+        ? `entre ${durada(Math.round(minim * quantes))} i ${durada(Math.round(maxim * quantes))}`
+        : durada(minim * quantes);
+    const perRaper = rapers === 1
+        ? ''
+        : `${rapers} rapers × ${torns} ${torns === 1 ? 'torn' : 'torns'} × `;
+    const paraules = rapers === 1 ? torns : perTorn;
     el.fsDurada.replaceChildren(
         'La sessió durarà ', total,
-        ` (${rapers === 1 ? '' : `${rapers} rapers × `}${paraules} ${paraules === 1 ? 'paraula' : 'paraules'} × ${segons} s)`,
+        ` (${perRaper}${paraules} ${paraules === 1 ? 'paraula' : 'paraules'} × ${ritme})`,
     );
 }
 
 /** El que diu el lliscador, en lletres. */
 function pintarMescla({ pocConegudes }) {
-    const text = `${100 - pocConegudes} % conegudes · ${pocConegudes} % poc conegudes`;
+    const text = `${pocConegudes} % de dificultat`;
     el.fsMescla.textContent = text;
     // Sense aixo, un lector de pantalla nomes llegiria el numero.
     el.fsPocConegudes.setAttribute('aria-valuetext', text);
@@ -485,15 +524,18 @@ async function engegarSessio() {
 
     const config = estat.config;
     desarAjustos(config);
+    const { beat } = config;
+    const triat = beat.actiu ? pickStyle(beat.estil, null, ultimEstil) : null;
+    sessio.segons = triat ? config.compassos * barSeconds(triat.bpm) : config.segons;
     // Abans del primer await: fora del clic, el navegador no deixaria sonar res.
-    if (config.beat.actiu) despertarAudio();
+    if (triat) despertarAudio();
 
     try {
         const dades = await carregarParaules();
         sessio.config = config;
         // Una llavor nova a cada sessio, que no surtin sempre en el mateix ordre.
         sessio.paraules = tiraDeParaules(
-            grupsDe(dades, config.accents),
+            grupsDe(dades, config.accents, config.pocConegudes),
             repartir(totalDeParaules(config), config.pocConegudes),
             llavorNova());
         sessio.sortides = [];
@@ -505,9 +547,18 @@ async function engegarSessio() {
         return;
     }
 
+    // Abans del compte enrere i no pas amb la primera paraula: amb beat, el compte enrere
+    // es la intro.
+    if (triat) await engegarBeat(triat);
+    sessio.avanc = beatActual ? AVANC * barSeconds(triat.bpm) : 0;
+    sessio.propera = null;
+    el.fsPropera.hidden = !beatActual;
+    amagarPropera();
+
     pintarRapers();
     // Ja al compte enrere, que el primer sapiga que comenca.
     pintarTorn(0);
+    pintarPunts(0);
     mostrarPantalla('generador');
     sessio.enMarxa = true;
     // Despres de l'enMarxa: si la sessio s'acaba abans que el navegador
@@ -516,30 +567,41 @@ async function engegarSessio() {
     sessio.compteVist = null;
     sessio.fet = 0;
     comencarPas(-1);
-    // Amb el compte enrere i no pas amb la primera paraula: quan surti ja s'hi ha
-    // d'estar a dins.
-    engegarBeat(config.beat);
-    // Cada 100 ms perque la barra no es vegi saltar; el temps de debo el marca
-    // instantFinal, no pas el nombre de tics (com a la Partida de motor.js).
+    // El temps de debo el marca instantFinal, no pas el nombre de tics (com a la
+    // Partida de motor.js).
     clearInterval(sessio.temporitzador);
-    sessio.temporitzador = setInterval(tic, 100);
+    sessio.temporitzador = setInterval(tic, TIC_MS);
 }
 
 /**
  * `inici` es quan comenca el pas. Quan el temps s'acaba sol, es l'instant en
- * que havia d'acabar l'anterior, i no pas ara: el tic arriba fins a 100 ms
- * tard, i comptant des d'ara cada paraula durava 3,1 s en comptes de 3 i, en
- * una sessio de dues-centes, el retard s'anava sumant.
+ * que havia d'acabar l'anterior, i no pas ara: el tic arriba una mica
+ * tard, i comptant des d'ara cada paraula duraria una mica mes i, en una sessio
+ * de dues-centes, el retard s'aniria sumant.
  *
  * Pero nomes si el retard es petit. Si el navegador ha deixat la pagina
  * aturada una bona estona (un mobil que va just, una pestanya al fons abans
  * que arribi el visibilitychange), recuperar el compte voldria dir passar les
  * paraules seguents en un no res: val mes comencar des d'ara.
+ *
+ * Amb beat passa el mateix, pero comptat en compassos: se'n salten els que ja han
+ * sonat, i la paraula s'acaba igualment amb el primer cop d'un compas.
  */
 function comencarPas(pas, inici) {
     const ara = Date.now();
     sessio.pas = pas;
-    sessio.durada = pas < 0 ? COMPTE_ENRERE : sessio.config.segons;
+    sessio.durada = pas < 0 ? COMPTE_ENRERE : sessio.segons;
+    if (beatActual) {
+        const { bpm, barsIntro } = beatActual.info;
+        const { compassos } = sessio.config;
+        if (pas < 0) {
+            sessio.compasFinal = barsIntro;
+            sessio.durada = barsIntro * barSeconds(bpm);
+        } else {
+            sessio.compasFinal += compassos;
+        }
+        while (beatActual.secondsToBar(sessio.compasFinal) < 0) sessio.compasFinal += compassos;
+    }
     sessio.instantFinal = (inici !== undefined && ara - inici < 1000 ? inici : ara)
         + sessio.durada * 1000;
     tic();
@@ -548,15 +610,30 @@ function comencarPas(pas, inici) {
 function tic() {
     if (!sessio.enMarxa || sessio.restantsEnPausa !== null) return;
 
+    // Amb beat mana el rellotge de l'audio, que es el que se sent. Si esta aturat (el
+    // navegador no l'ha deixat sonar, o una trucada l'ha interromput), es segueix amb el del
+    // sistema: les paraules no s'han d'encallar mai per culpa del beat.
+    const falten = beatActual ? beatActual.secondsToBar(sessio.compasFinal) : null;
+    if (falten !== null) sessio.instantFinal = Date.now() + falten * 1000;
+
     const restants = Math.max(0, (sessio.instantFinal - Date.now()) / 1000);
     pintarRellotges(restants);
 
     if (sessio.pas < 0) {
-        const compte = Math.max(1, Math.ceil(restants));
+        const cops = beatActual ? COPS_DE_LA_INTRO : COMPTE_ENRERE;
+        const compte = Math.min(cops, Math.max(1, Math.ceil((restants / sessio.durada) * cops)));
         if (compte !== sessio.compteVist) {
             sessio.compteVist = compte;
             pintarCompteEnrere(compte);
         }
+    }
+
+    // La primera no s'avisa: entra de cop amb el beat, despres del 4, 3, 2, 1.
+    const seguent = sessio.pas + 1;
+    if (sessio.pas >= 0 && !sessio.propera && restants > 0 && restants <= sessio.avanc
+        && seguent < totalDeParaules(sessio.config)) {
+        sessio.propera = sessio.paraules.next().value;
+        pintarPropera(sessio.propera, seguent);
     }
 
     if (restants <= 0) avancar(sessio.instantFinal);
@@ -571,7 +648,9 @@ function avancar(inici) {
     }
     comptarPas(0);
 
-    const paraula = sessio.paraules.next().value;
+    const paraula = sessio.propera ?? sessio.paraules.next().value;
+    sessio.propera = null;
+    amagarPropera();
     sessio.sortides.push(paraula);
     pintarParaula(paraula, seguent);
     comencarPas(seguent, inici);
@@ -658,21 +737,26 @@ function despertarAudio() {
     }
 }
 
-/** Una llavor nova a cada sessio. Si peta, les paraules ni se n'assabenten. */
-async function engegarBeat({ actiu, estil, bpm }) {
-    if (!actiu || !contextBeat) return;
-    const meva = ++peticioBeat;
+/**
+ * Una llavor nova a cada sessio. Si peta, beatActual es queda a null i les paraules van
+ * al mateix ritme, sense so.
+ */
+async function engegarBeat(triat) {
+    ultimEstil = triat.style;
+    if (!contextBeat) return;
     try {
         const { createBeat } = await carregarMotorBeat();
-        // L'han aturada mentre es baixava el motor.
-        if (meva !== peticioBeat || !sessio.enMarxa) return;
         const seed = Math.floor(Math.random() * 2 ** 32);
-        const triat = pickStyle(estil, bpm, ultimEstil);
-        ultimEstil = triat.style;
         console.debug(`Beat: ${triat.style}, ${triat.bpm} BPM, llavor ${seed}`);
-        beatActual = createBeat({ ...triat, seed, context: contextBeat });
-        beatActual.start();
-        if (sessio.restantsEnPausa !== null) beatActual.pause();
+        const beat = createBeat({ ...triat, seed, context: contextBeat });
+        beatActual = beat;
+        beat.start();
+        // Els sons es fan mentre corre la sessio, i tambe poden petar.
+        beat.ready.catch((error) => {
+            console.warn('No s\'han pogut fer els sons del beat', error);
+            beat.kill();
+            if (beatActual === beat) beatActual = null;
+        });
     } catch (error) {
         console.warn('No s\'ha pogut engegar el beat', error);
     }
@@ -680,7 +764,6 @@ async function engegarBeat({ actiu, estil, bpm }) {
 
 /** Musicalment si encara sona; si la sessio estava en pausa, ja no sona i s'acaba. */
 function aturarBeat() {
-    peticioBeat++;
     if (!beatActual) return;
     beatActual.stop({ fade: true });
     beatActual = null;
@@ -753,6 +836,9 @@ function pintarRapers() {
         fila.dataset.color = String(sessio.colors[raper]);
         return fila;
     }));
+    el.fsPunts.hidden = config.rapers === 1 || config.perTorn === 1;
+    el.fsPunts.replaceChildren(...Array.from(
+        { length: config.perTorn }, () => document.createElement('span')));
 }
 
 /**
@@ -766,6 +852,16 @@ function pintarTorn(posicio) {
         if (raper === actiu) fila.setAttribute('aria-current', 'true');
         else fila.removeAttribute('aria-current');
     });
+}
+
+/** Els punts plens son les paraules del torn que ja porta, comptant la d'ara; els buits, les que falten. */
+function pintarPunts(portades) {
+    [...el.fsPunts.children].forEach((punt, i) => {
+        punt.classList.toggle('punt--ple', i < portades);
+        punt.classList.toggle('punt--ara', i === portades - 1);
+    });
+    el.fsPunts.setAttribute('aria-label',
+                            `${portades} de ${sessio.config.perTorn} paraules del torn`);
 }
 
 function pintarCompteEnrere(compte) {
@@ -785,6 +881,7 @@ function pintarCompteEnrere(compte) {
 function pintarParaula({ paraula, clau, rimes }, posicio) {
     const { config } = sessio;
     pintarTorn(posicio);
+    pintarPunts((posicio % config.perTorn) + 1);
     el.fsEtiqueta.textContent = 'Rima amb';
     el.fsParaula.textContent = paraula;
     // Perque les llargues s'encongeixin en comptes de partir-se (vegeu
@@ -803,7 +900,7 @@ function pintarParaula({ paraula, clau, rimes }, posicio) {
     const quantes = {
         0: 'paraula que rimi',
         1: 'paraula que rima',
-    }[rimes] ?? 'paraules que rimen';
+    }[rimes] ?? 'paraules que rimen consonantment';
     el.fsRimes.replaceChildren(
         rimes === 0 ? 'No hi ha ' : 'Hi ha ', compte, ` ${quantes} amb `, transcripcio);
     el.fsRimes.hidden = false;
@@ -813,6 +910,28 @@ function pintarParaula({ paraula, clau, rimes }, posicio) {
     const torn = config.rapers === 1 ? '' : `${nomDeRaper(raperDe(posicio, config))}. `;
     el.fsLocutor.textContent = `${torn}${paraula}: ${compte.textContent} ${quantes}`;
     pintarComptador(posicio + 1);
+}
+
+/**
+ * Amb beat, la paraula que ve, en petit: «Després: glacera». Si passa el micro, diu de qui es i
+ * es pinta del seu color.
+ */
+function pintarPropera({ paraula }, posicio) {
+    const { config, colors } = sessio;
+    const raper = raperDe(posicio, config);
+    const passa = raper !== raperDe(posicio - 1, config);
+    const rotul = passa ? `Després, ${nomDeRaper(raper)}` : 'Després';
+    el.fsProperaRotul.textContent = rotul;
+    el.fsProperaParaula.textContent = paraula;
+    el.fsProperaParaula.style.setProperty('--lletres', String(paraula.length));
+    if (passa) el.fsPropera.dataset.color = String(colors[raper]);
+    else delete el.fsPropera.dataset.color;
+    el.fsPropera.classList.add('propera--visible');
+    el.fsLocutor.textContent = `${rotul}: ${paraula}`;
+}
+
+function amagarPropera() {
+    el.fsPropera.classList.remove('propera--visible');
 }
 
 /**
@@ -866,11 +985,11 @@ function pintarPausa(enPausa) {
  * mitjana es la de l'estona que has improvisat, i si la sessio ha arribat al
  * final surt exactament el ritme triat, que es el que es diu sense "de mitjana".
  */
-function ritmeReal(quantes, segonsTriats) {
+function ritmeReal(quantes, config) {
     if (quantes === 0) return '';
     const mitjana = Math.round(sessio.fet / 1000 / quantes);
-    return mitjana === segonsTriats
-        ? `, una cada ${segonsTriats} s`
+    return mitjana === Math.round(sessio.segons)
+        ? `, una cada ${ritmeTriat(config)}`
         : `, de mitjana una cada ${mitjana} s`;
 }
 
@@ -881,7 +1000,7 @@ function pintarFi(completa) {
     el.fsFiTitol.textContent = completa ? "S'ha acabat!" : 'Sessió aturada';
     el.fsFiTotal.textContent = numero(quantes);
     el.fsFiText.textContent = `${quantes === 1 ? 'paraula' : 'paraules'} en `
-        + `${durada(Math.round(sessio.fet / 1000))}${ritmeReal(quantes, config.segons)}`;
+        + `${durada(Math.round(sessio.fet / 1000))}${ritmeReal(quantes, config)}`;
 
     // Cada paraula, sencera, es un enllac al cercador amb totes les seves rimes, en una
     // pestanya nova perque no es perdi la llista (vegeu enllacDeRimes a ui.js). Sense
