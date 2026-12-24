@@ -251,6 +251,37 @@ banda alhora. Moure una fila sense canviar-ne la paraula no es pot: per al
 No comiteja: abans, `git pull`; després, commit de la `col_10` (i del
 diccionari o de les `col_5` a `8`, si n'has tocat res) i el workflow fa la resta.
 
+### Quantes vegades surt cada paraula al CTILC
+
+```bash
+python3 diccionaris/python/consultar_ctilc.py
+```
+
+O doble clic a `consultar-ctilc.command`, a l'arrel. Busca cada paraula del
+diccionari i dels apendixs al Corpus Textual Informatitzat de la Llengua
+Catalana, de l'Institut d'Estudis Catalans, per saber com és de freqüent. En
+engegar-se pregunta si vols fer una prova:
+
+* **prova** → escrius unes quantes paraules i te n'ensenya les xifres al
+  Terminal. No desa res.
+* **completa** → consulta tot el diccionari, que són hores. **Cal el permís de
+  l'IEC.** Es pot aturar amb Ctrl+C i, en tornar-hi, continua on era.
+
+| fitxer de `diccionaris/ctilc/` | què és |
+|---|---|
+| `ctilc.sqlite` | les respostes del CTILC, tal com venen. Per consultar-ho tot de zero, esborra'l o canvia-li el nom |
+| `frequencies.txt` | el resultat, `forma$lema$codi$ocurrències`. Es refà sencer cada vegada a partir de l'altre |
+| `frequencies_ordenades.txt` | les mateixes línies, de la més freqüent a la menys i una per paraula (la de l'entrada més freqüent). El fa `ordenar_frequencies.py`, que també diu quantes són a 0 i reparteix la resta en tres grups iguals |
+
+Un 0 vol dir que s'ha consultat i que no hi surt amb aquella categoria. Una
+entrada que no s'ha consultat no hi és. Si canvia el diccionari, torna'l a
+executar: només demana el que falti.
+
+**`diccionaris/ctilc/` és fora del git.** El repositori és públic, i per
+publicar-ne les dades cal el permís de l'IEC. Només les fa servir el Freestyle
+(`freestyle/eines/generar_paraules.py`), que també en deixa el resultat fora del git.
+Ni el cercador ni cap workflow no les miren.
+
 ### Si el diccionari es perd
 
 Les columnes de `separat/` el contenen sencer, camp per camp:
