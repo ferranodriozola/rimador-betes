@@ -40,3 +40,5 @@ joc/eines/diaries_manuals.json
 # entrades que has donat per revisades al corregir_dialectes.py
 diccionaris/python/editades_central.tsv
 diccionaris/python/corregir_dialectes.revisades.txt
+
+CLAUDE.md
