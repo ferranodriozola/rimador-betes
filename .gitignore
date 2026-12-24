@@ -43,9 +43,6 @@ diccionaris/python/corregir_dialectes.revisades.txt
 
 # Les freqüències del CTILC (diccionaris/python/consultar_ctilc.py).
 diccionaris/ctilc/
-# Surten de les freqüències (freestyle/eines/generar_paraules.py). Quan hi hagi permís de
-# l'IEC per publicar-les, cal treure aquesta línia: sense el fitxer, el Freestyle no va.
-freestyle/dades/
 
 CLAUDE.md
 .claude
