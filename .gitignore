@@ -41,4 +41,7 @@ joc/eines/diaries_manuals.json
 diccionaris/python/editades_central.tsv
 diccionaris/python/corregir_dialectes.revisades.txt
 
+# Les freqüències del CTILC (diccionaris/python/consultar_ctilc.py).
+diccionaris/ctilc/
+
 CLAUDE.md
