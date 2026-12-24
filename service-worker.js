@@ -174,6 +174,15 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
+    // En local el ?v= sempre és «dev»: l'adreça no canvia mai, i amb el cache es
+    // continuarien veient el css, el js i les dades de la primera visita. El
+    // no-cache és perquè la memòria cau del navegador faria el mateix: el
+    // http.server de Python no li diu fins quan val cada fitxer.
+    if (VERSIO_DESPLEGAMENT === 'dev') {
+        event.respondWith(fetch(peticio, { cache: 'no-cache' }));
+        return;
+    }
+
     if (esDelShell(ruta)) {
         event.respondWith(cachePrimer(peticio));
     }
