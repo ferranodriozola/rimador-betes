@@ -28,7 +28,7 @@ CARPETA = os.path.join(camins.BASE, "ctilc")
 FREQUENCIES = os.path.join(CARPETA, "frequencies.txt")
 ORDENADES = os.path.join(CARPETA, "frequencies_ordenades.txt")
 
-GRUPS = ("Molt freqüents", "Normal de freqüents", "Poc freqüents")
+GRUPS = ("Molt freqüents", "Freqüents", "Normal de freqüents", "Poc freqüents", "Molt poc freqüents")
 
 
 def ocurrencies_de(linia):
@@ -59,7 +59,7 @@ def main():
     print(f"Freqüència 0: {mil(len(ordenades) - surten)}")
     print(f"La resta: {mil(surten)}")
     for numero, nom in enumerate(GRUPS):
-        inici, final = surten * numero // 3, surten * (numero + 1) // 3
+        inici, final = surten * numero // 5, surten * (numero + 1) // 5
         print(f"  {nom}: {mil(final - inici)} "
               f"(de {mil(ocurrencies_de(ordenades[inici]))} "
               f"a {mil(ocurrencies_de(ordenades[final - 1]))} "
