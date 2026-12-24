@@ -301,8 +301,10 @@ export function bloquejarEntrada() {
  */
 export function enllacDeRimes(text, { objectiu, dialecte, dificultat, arrel = '../' }) {
     const enllac = document.createElement('a');
-    const params = new URLSearchParams({ q: objectiu, d: dialecte });
+    const params = new URLSearchParams({ q: objectiu });
 
+    // El freestyle no en té cap: llavors mana el que hi hagi triat al cercador.
+    if (dialecte) params.set('d', dialecte);
     if (dificultat !== 'dificil') params.set('rima', 'assonant');
 
     enllac.className = 'enllac-rimes';
