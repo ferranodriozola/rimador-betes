@@ -137,7 +137,7 @@ const el = {};
 
 const NOMS = [
     'pantalla-ajustos', 'pantalla-generador', 'pantalla-fi',
-    'fs-rapers', 'fs-per-torn', 'fs-per-torn-camp', 'fs-nombre-rotul',
+    'fs-rapers', 'fs-per-torn', 'fs-nombre-rotul',
     'fs-segons', 'fs-segons-camp', 'fs-compassos', 'fs-compassos-camp', 'fs-nombre', 'fs-sense-limit', 'fs-durada',
     'fs-beat', 'fs-beat-opcions', 'fs-beat-estil',
     'fs-mescla', 'fs-poc-conegudes', 'fs-accents',
@@ -345,10 +345,13 @@ function omplirFormulari(config) {
     el.fsBeatOpcions.hidden = !config.beat.actiu;
 }
 
-/** Amb un sol raper no hi ha torns: el formulari es queda com si no hi fossin. */
+/**
+ * Amb un sol raper no hi ha torns: la casella queda grisa. No s'amaga, perque les
+ * altres no saltin de lloc en canviar el nombre de rapers.
+ */
 function pintarRapersTriats({ rapers }) {
     const sol = rapers === 1;
-    el.fsPerTornCamp.hidden = sol;
+    el.fsPerTorn.disabled = sol;
     el.fsNombreRotul.textContent = sol ? 'Paraules' : 'Torns per raper';
 }
 

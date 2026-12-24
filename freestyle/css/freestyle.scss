@@ -76,15 +76,10 @@ body[data-color] { background: var(--raper); }
 
 /* Només el que va directament damunt del fons: les caixes blanques del marcador i
    els botons tenen el text de sempre. */
-body[data-color] .marquesina,
-body[data-color] .marquesina a,
 body[data-color] .objectiu__etiqueta,
 body[data-color] .objectiu__rimes--freestyle {
     color: var(--text-raper);
 }
-
-/* La franja deixa veure el color de la pàgina, que si no es quedaria rosa. */
-.marquesina { background: transparent; }
 
 /* De qui és el torn. La pastilla del que rapeja va amb els colors girats, perquè
    amb els seus es perdria damunt del fons, que és el mateix. Creix amb transform

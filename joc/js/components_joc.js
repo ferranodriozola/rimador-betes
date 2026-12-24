@@ -1,5 +1,5 @@
 // Peces que comparteixen les pagines del joc: el joc (joc/index.html) i el
-// freestyle (freestyle_beta.html, que viu a l'arrel pero te la mateixa cara).
+// freestyle (freestyle/index.html, que d'aqui nomes en fa servir el peu).
 // Es el que js/components.js fa per al lloc principal, i pel mateix motiu: el
 // que es repeteix a mes d'una pagina s'escriu UN sol cop.
 //

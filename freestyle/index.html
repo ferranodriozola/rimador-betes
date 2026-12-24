@@ -37,6 +37,7 @@
 
     <link rel="stylesheet" href="../dist/css/joc.min.css?v=dev">
     <link rel="stylesheet" href="../dist/css/freestyle.min.css?v=dev">
+    <script type="module" src="../joc/js/components_joc.js?v=dev"></script>
     <script type="module" src="js/freestyle.js?v=dev"></script>
 </head>
 
@@ -63,10 +64,6 @@
     <a class="capcalera__estrella" href="../">← Al Rimador.cat</a>
 </header>
 
-<div class="marquesina" id="separador">
-    <p>Paraules per improvisar · Tria el ritme i a rimar! · Les paraules surten del diccionari del <a href="../">Rimador.cat</a>, i la freqüència, del <a href="https://ctilc.iec.cat/">CTILC</a> de l'IEC ·</p>
-</div>
-
 <main id="principal">
 
     <!-- ------------------------------------------------ Pantalla d'ajustos -->
@@ -78,7 +75,7 @@
             Una paraula .... cada pocs segons ......  i un objectiu: IMPROVISAR!
         </p>
 
-        <!-- Amb un sol raper, les paraules per torn no surten, i els torns per raper són
+        <!-- Amb un sol raper, les paraules per torn queden grises, i els torns per raper són
              paraules (vegeu pintarRapersTriats a js/freestyle.js). -->
         <fieldset class="grup">
             <legend>Rapers i ritme</legend>
@@ -87,9 +84,9 @@
                     <span class="camp__rotul">Quants rapers</span>
                     <input class="entrada__camp camp__valor" id="fs-rapers" type="number" inputmode="numeric" min="1" max="8" step="1">
                 </label>
-                <label class="camp" id="fs-per-torn-camp" hidden>
+                <label class="camp">
                     <span class="camp__rotul">Paraules per torn</span>
-                    <input class="entrada__camp camp__valor" id="fs-per-torn" type="number" inputmode="numeric" min="1" max="20" step="1">
+                    <input class="entrada__camp camp__valor" id="fs-per-torn" type="number" inputmode="numeric" min="1" max="20" step="1" disabled>
                 </label>
                 <!-- Sense beat, el ritme va en segons; amb beat, en compassos. Només se'n
                      veu un (vegeu pintarRitmeTriat a js/freestyle.js). -->
@@ -250,9 +247,8 @@
 
 </main>
 
-<footer class="peu">
-    <a href="../">Rimador.cat</a> · Marc i Ferran · Uns quants drets reservats
-</footer>
+<!-- El mateix peu que el joc: l'omple joc/js/components_joc.js. -->
+<footer class="peu"></footer>
 
 </body>
 </html>

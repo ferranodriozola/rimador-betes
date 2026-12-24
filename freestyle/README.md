@@ -31,8 +31,8 @@ freestyle/
 ```
 
 **Es recolza en el joc.** El full `dist/css/joc.min.css` i alguns mòduls de
-`joc/js/` (`ui.js`, `bosses.js`, `motor.js` i `personalitzat.js`) es fan servir tal com
-són. Les dades de `joc/dades/`, no.
+`joc/js/` (`ui.js`, `bosses.js`, `motor.js`, `personalitzat.js` i, per al peu,
+`components_joc.js`) es fan servir tal com són. Les dades de `joc/dades/`, no.
 
 **El `?v=`.** El deploy reescriu el de `joc/js` i `freestyle/js` alhora, i això no
 és opcional: si `freestyle.js` demanés `ui.js` amb un altre `?v=` que els mòduls
@@ -71,7 +71,9 @@ compta en torns i no en paraules, a posta: així cap torn no queda escapçat i t
 les mateixes (2 rapers amb 3 torns de 4 paraules en són 24). El marcador compta
 el total de la sessió. Sota la fila de rapers hi ha un **punt per cada
 paraula del torn**: els plens són les que ja porta el que rapeja (el més gros, la d'ara), i
-els buits, les que li falten. Amb torns d'una paraula no surten. Amb un sol raper no surt res de tot això.
+els buits, les que li falten. Amb torns d'una paraula no surten. Amb un sol raper no surt res
+de tot això, i la casella «Paraules per torn» queda grisa (no s'amaga, perquè les altres no
+saltin de lloc).
 
 Durant la sessió, el marcador du **dos rellotges**: quants segons falten perquè
 canviï la paraula (el mateix que diu la barra) i quanta estona fa que
