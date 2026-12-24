@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Rimador Wrapped 2026</title>
+<style>
+@font-face { font-family: Anton; src: url(data:font/woff2;base64,%ANTON%) format('woff2'); }
+@font-face { font-family: Comic; font-weight: 400; src: url(data:font/woff2;base64,%COMIC%) format('woff2'); }
+@font-face { font-family: Comic; font-weight: 700; src: url(data:font/woff2;base64,%COMICB%) format('woff2'); }
+@font-face { font-family: Fonetica; src: url(data:font/woff2;base64,%AFIT%) format('woff2'); unicode-range: U+0000-00FF; }
+@font-face { font-family: Fonetica; src: url(data:font/woff2;base64,%AFI%) format('woff2'); unicode-range: U+0100-02FF, U+0300-036F, U+1D00-1DBF; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #ff91ff; color: #000; font-family: Comic, 'Comic Sans MS', sans-serif; line-height: 1.4; }
+.dalt { background: #d30505; color: #fff; padding: 28px 16px; text-align: center; }
+h1 { font: 400 clamp(30px, 6vw, 56px)/1.1 Anton, Impact, sans-serif; color: #f6ff00; margin: 0 0 8px; text-transform: uppercase; text-wrap: balance; }
+.dalt p { margin: 0 auto 16px; max-width: 62ch; }
+h2 { font: 400 32px/1.2 Anton, Impact, sans-serif; text-transform: uppercase; margin: 40px 0 4px; }
+.secció > p { margin: 0 0 20px; max-width: 70ch; }
+.secció { max-width: 1320px; margin: 0 auto; padding: 0 16px; }
+.graella { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 28px 20px; }
+figure { margin: 0; }
+canvas { display: block; width: 100%; aspect-ratio: 9 / 16; border: 4px outset #d30505; background: #05062d; }
+figcaption { padding: 8px 0 0; }
+figcaption b { font-weight: 700; }
+.botons { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+button { font: 700 15px Comic, sans-serif; background: #f6ff00; color: #000; border: 3px outset #f6ff00; padding: 6px 12px; cursor: pointer; }
+button:active { border-style: inset; }
+button:focus-visible { outline: 3px solid #0055ff; outline-offset: 2px; }
+button:disabled { background: #ddd; border-color: #ddd; cursor: progress; }
+footer { padding: 48px 16px; text-align: center; }
+.dalt a { color: #fff; display: inline-block; margin: 0 0 0 16px; }
+footer a { color: #000; }
+#meu { font-size: 24px; padding: 12px 24px; }
+#avisPersonal { margin-top: 16px; min-height: 1.4em; }
+[data-mena=public] .intern, [data-mena=intern] .public { display: none; }
+/* Com es veuria al mòbil: una targeta per pantalla */
+#surt { display: none; position: fixed; top: 10px; right: 10px; z-index: 2; }
+.passi { background: #05062d; }
+.passi #surt { display: block; }
+.passi .dalt, .passi h2, .passi .secció > p, .passi figcaption, .passi footer { display: none; }
+.passi main { height: 100dvh; overflow-y: auto; scroll-snap-type: y mandatory; }
+.passi .secció { padding: 0; max-width: none; }
+.passi .graella { display: block; }
+.passi figure { height: 100dvh; scroll-snap-align: start; scroll-snap-stop: always; display: grid; place-items: center; }
+.passi canvas { width: auto; height: 100dvh; max-width: 100vw; object-fit: contain; border: 0; }
+</style>
+</head>
+<body data-mena="%MENA%">
+<header class="dalt">
+<h1>Rimador Wrapped 2026</h1>
+<p class="intern">Prototip amb totes les idees. Cada targeta té un codi (G1, V1, P1) per poder triar.</p>
+<p class="public">Les paraules, les rimes i les partides de l’any. I si has fet servir el Rimador, també les teves.</p>
+<button id="entra">Mira-ho a pantalla completa</button>
+<a class="public" href="#personal">Ves al teu Wrapped</a>
+</header>
+<button id="surt">Torna a la graella</button>
+<main>
+<section class="secció"><h2>L’any en moviment</h2><p>Baixar un vídeo tarda el mateix que dura.</p><div class="graella" id="V"></div></section>
+<section class="secció"><h2>L’any de tothom</h2><p>Dades de totes les cerques i partides juntes.</p><div class="graella" id="G"></div></section>
+<section class="secció" id="personal"><h2>El teu Wrapped</h2><p>El fem amb les cerques i les partides d’aquest navegador, sense comptes ni noms. Si l’ordinador és compartit, hi poden sortir cerques d’altres persones.</p><button id="meu">Ensenya’m el meu</button><p id="avisPersonal" role="status"></p><div class="graella" id="P"></div></section>
+</main>
+<footer><a href="https://rimador.cat/">Torna al Rimador.cat</a> · <a href="https://rimador.cat/dades.html">Com comptem les dades</a></footer>
+<script>
+const D = /*DADES*/null;
+const PEIX = new Image(); PEIX.src = 'data:image/webp;base64,%PEIX%';
+</script>
+<script>
+/*ESCENES*/
+</script>
+</body>
+</html>
