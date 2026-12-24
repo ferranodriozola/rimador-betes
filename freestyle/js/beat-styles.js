@@ -36,6 +36,11 @@
 //   counter                si te `rhythms` i `patterns`, la llavor tria si respon a la
 //                          melodia (`answer`) o arpegia (`arp`). Si no, fa el seu `kind`.
 //
+// LES FAMILIES. A la pagina no es tria un estil, sino una familia (FAMILIES, al final
+// del fitxer), i cada sessio en fa sonar un dels estils. Son una capa a part: el motor
+// nomes sap d'estils, i cadascu conserva el seu so, el seu BPM i el seu `trim`. El `name`
+// d'un estil va sempre al costat del de la familia, i nomes surt a beat-test.html.
+//
 // Els acords son 'grau:qualitat': 'bVI:maj7' es la maj7 sobre el sisè grau rebaixat.
 //
 // LES MELODIES les genera beat-compose.js a partir d'aquestes convencions: aqui no hi
@@ -47,8 +52,7 @@ const CRUSH_MPC = { bits: 12, rate: 40000 };  // MPC60 [13]
 export const STYLES = {
     // ----------------------------------------------------------------- Boom bap
     boombap: {
-        name: 'Boom bap',
-        desc: 'El clàssic dels 90',
+        name: 'Clàssic',
         // 88-93 als exemples de NI [14][21]; la majoria de guies, 85-100.
         bpm: { default: 92, min: 82, max: 104 },
         groove: {
@@ -193,7 +197,6 @@ export const STYLES = {
     // L'estil pitjor documentat dels vuit: vegeu docs/beat-research.md.
     hardcore: {
         name: 'Hardcore',
-        desc: 'Nova York, fosc i sec',
         bpm: { default: 90, min: 80, max: 100 },
         groove: {
             // 54 % afluixa sense sonar a swing [8], que es el que demana un estil dur.
@@ -321,7 +324,6 @@ export const STYLES = {
     // ---------------------------------------------------------- Jazz rap / lo-fi
     lofi: {
         name: 'Jazz rap',
-        desc: 'Lo-fi, càlid i borratxo',
         // 60-80 a [24] (exemple 74), 70-90 a [25].
         bpm: { default: 76, min: 62, max: 90 },
         groove: {
@@ -456,8 +458,7 @@ export const STYLES = {
 
     // --------------------------------------------------------------------- Trap
     trap: {
-        name: 'Trap',
-        desc: '808 i hi-hats a mil',
+        name: 'Clàssic',
         // Exemple a 140 [20], que es el mateix que 70 a mitja velocitat [36].
         bpm: { default: 140, min: 120, max: 170 },
         groove: { swing: { default: 0.5 }, jitterMs: 1, velJitter: 0.05 },
@@ -593,7 +594,6 @@ export const STYLES = {
     // -------------------------------------------------------------------- Drill
     drill: {
         name: 'Drill',
-        desc: 'Fosc i trencat',
         // 140-150 [27], 138-145 [29].
         bpm: { default: 142, min: 136, max: 150 },
         groove: {
@@ -735,7 +735,6 @@ export const STYLES = {
     // ------------------------------------------------------------------- G-funk
     gfunk: {
         name: 'G-funk',
-        desc: 'Costa Oest, sol i portamento',
         bpm: { default: 94, min: 88, max: 102 },   // 90-100 [18]
         groove: { swing: { default: 0.56 }, offsetMs: { clap: 5 }, stepMs: { hat: 2 }, jitterMs: 2, velJitter: 0.07 },
         harmony: {
@@ -858,7 +857,6 @@ export const STYLES = {
     // ------------------------------------------------------------------- Dembow
     dembow: {
         name: 'Dembow',
-        desc: 'Reggaeton, a ballar',
         // Reggaeton 85-100, dembow dominica 115-130 [31]: per aixo el marge es tan ample.
         bpm: { default: 98, min: 86, max: 128 },
         groove: { swing: { default: 0.5 }, jitterMs: 1, velJitter: 0.05 },
@@ -989,7 +987,6 @@ export const STYLES = {
     // --------------------------------------------------------------- Old school
     oldschool: {
         name: 'Old school',
-        desc: 'Caixa de ritmes i cowbell',
         // Tutorial d'electro a 120 [33]. El marge i el patro son [J].
         bpm: { default: 104, min: 92, max: 120 },
         groove: { swing: { default: 0.52 }, jitterMs: 0.5, velJitter: 0.03 },
@@ -1105,7 +1102,48 @@ export const STYLES = {
     },
 };
 
-/** L'ordre en que surten a la pagina. */
-export const STYLE_IDS = Object.keys(STYLES);
+/**
+ * El que es tria a la pagina, i en aquest ordre. Els estils d'una familia han de tenir
+ * marges de BPM que se solapin: si hi hagues un forat, amb un BPM de dins no en podria
+ * sonar cap.
+ */
+export const FAMILIES = {
+    boombap: {
+        name: 'Boom bap',
+        styles: ['boombap', 'hardcore', 'lofi'],
+    },
+    trap: {
+        name: 'Trap',
+        styles: ['trap', 'drill'],
+    },
+    festa: {
+        name: 'Festa',
+        styles: ['gfunk', 'oldschool', 'dembow'],
+    },
+};
 
-export const DEFAULT_STYLE = 'boombap';
+export const DEFAULT_FAMILY = 'boombap';
+
+/** El marge de BPM d'una familia, que es el de tots els seus estils junts. */
+export function familyBpm(family) {
+    const marges = FAMILIES[family].styles.map((id) => STYLES[id].bpm);
+    return {
+        min: Math.min(...marges.map(({ min }) => min)),
+        max: Math.max(...marges.map(({ max }) => max)),
+    };
+}
+
+/**
+ * L'estil que sonara en una sessio i a quin BPM, tots dos a l'atzar. Amb un BPM triat
+ * nomes hi entren els estils que hi arriben; amb null, en surt un de qualsevol del marge
+ * de l'estil. `last` es l'estil de la sessio d'abans, que no es repeteix si se'n pot triar cap altre.
+ */
+export function pickStyle(family, bpm, last) {
+    const possibles = FAMILIES[family].styles.filter((id) => (
+        bpm === null || (bpm >= STYLES[id].bpm.min && bpm <= STYLES[id].bpm.max)));
+    const altres = possibles.filter((id) => id !== last);
+    const opcions = altres.length > 0 ? altres : possibles;
+    const style = opcions[Math.floor(Math.random() * opcions.length)];
+    const { min, max } = STYLES[style].bpm;
+    return { style, bpm: bpm ?? min + Math.floor(Math.random() * (max - min + 1)) };
+}

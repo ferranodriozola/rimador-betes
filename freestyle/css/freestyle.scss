@@ -32,6 +32,96 @@
 .beat-opcions { margin-top: 12px; }
 .beat-opcions .camp { margin-top: 12px; }
 
+/* El lliscador de paraules conegudes, amb un exemple a cada punta. */
+.mescla {
+    margin: 0;
+    text-align: center;
+    font-size: 0.8rem;   /* que al mòbil hi càpiga en una línia */
+    font-weight: bold;
+}
+
+.lliscador {
+    display: block;
+    width: 100%;
+    height: 44px;   /* perquè s'hi encerti amb el dit */
+    margin: 0;
+    accent-color: var(--vermell);
+    cursor: pointer;
+}
+
+.extrems {
+    display: flex;
+    justify-content: space-between;
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--text-fluix);
+}
+
+/* Al mòbil, un rètol de dues línies al costat d'un d'una deixava els dos camps a
+   alçades diferents. */
+.camps { align-items: end; }
+
+/* EL COLOR DE CADA RAPER, a la seva pastilla i a tota la pàgina quan li toca: el
+   canvi de torn s'ha de veure de lluny i de cua d'ull, sense llegir res. Com
+   més cridaners, millor. El data-color el posa js/freestyle.js, que els reparteix
+   a sorts en prémer «Comença» (el primer raper sempre té l'1). El --text-raper és
+   el que es llegeix damunt de cada color: negre, o blanc en els dos foscos. */
+[data-color] { --text-raper: #000; }
+[data-color="1"] { --raper: var(--rosa); }
+[data-color="2"] { --raper: #ff7a00; }
+[data-color="3"] { --raper: #39ff14; }
+[data-color="4"] { --raper: #8f00ff; --text-raper: #fff; }
+[data-color="5"] { --raper: #ff0000; }
+[data-color="6"] { --raper: #ffff00; }
+[data-color="7"] { --raper: #0000ff; --text-raper: #fff; }
+[data-color="8"] { --raper: #ff0099; }
+
+body { transition: background-color 0.3s ease; }
+body[data-color] { background: var(--raper); }
+
+/* Només el que va directament damunt del fons: les caixes blanques del marcador i
+   els botons tenen el text de sempre. */
+body[data-color] .marquesina,
+body[data-color] .marquesina a,
+body[data-color] .objectiu__etiqueta,
+body[data-color] .objectiu__rimes--freestyle {
+    color: var(--text-raper);
+}
+
+/* La franja deixa veure el color de la pàgina, que si no es quedaria rosa. */
+.marquesina { background: transparent; }
+
+/* De qui és el torn. La pastilla del que rapeja va amb els colors girats, perquè
+   amb els seus es perdria damunt del fons, que és el mateix. Creix amb transform
+   perquè la fila ocupi sempre el mateix, i la paraula de sota no balli en canviar
+   de torn. */
+.torns {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px 18px;
+    margin: 0 0 18px;
+    padding: 0;
+}
+
+.torns li {
+    padding: 2px 12px;
+    font-family: var(--tipus-accent);
+    font-weight: bold;
+    color: var(--text-raper);
+    background: var(--raper);
+    border: 2px solid #000;
+    border-radius: 999px;
+    transition: transform 0.2s ease;
+}
+
+.torns li[aria-current] {
+    color: var(--raper);
+    background: var(--text-raper);
+    transform: scale(1.1);
+}
+
 /* La paraula i el rètol de la pausa a sobre. L'alçada mínima és perquè la
    pantalla no balli quan es passa d'una paraula curta a una de llarga que fa
    dues línies. */
@@ -41,7 +131,7 @@
     align-items: center;
     justify-content: center;
     min-height: clamp(7rem, 32vw, 10rem);
-    margin: 0 0 16px;
+    margin: 0 0 22px;
 }
 
 /* Encara més grossa que a la partida: aquí no hi ha res més a mirar, i s'ha de
@@ -127,7 +217,7 @@
 
 .controls {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 10px;
 }
 
@@ -144,16 +234,3 @@
 }
 
 .trobades--enllacos li:hover { background: var(--rosa); }
-
-/* Inline-block perquè el subratllat de l'enllaç no s'hi encomani: el que es
-   llegeix com a enllaç és la paraula, i el número és una nota al costat. */
-.trobades--enllacos .trobades__rimes { display: inline-block; }
-
-/* Les rimes de cada paraula, a la llista del final. */
-.trobades__rimes {
-    margin-left: 8px;
-    font-weight: normal;
-    font-size: 0.8rem;
-    color: var(--text-fluix);
-}
-

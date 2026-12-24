@@ -43,18 +43,40 @@
 // Amb cometes dobles a posta: el sed de deploy.yml que estampa el ?v= als HTML s'atura en
 // una cometa doble, i amb de simples s'empassaria la resta de la linia.
 import { createBeat, renderOffline } from "./js/beat-engine.js?v=dev";
-import { STYLES, STYLE_IDS } from "./js/beat-styles.js?v=dev";
+import { FAMILIES, STYLES, familyBpm, pickStyle } from "./js/beat-styles.js?v=dev";
 import { measure } from "./js/beat-measure.js?v=dev";
 
 const $ = (id) => document.getElementById(id);
 let context = null;
 let beat = null;
 
-for (const id of STYLE_IDS) $('estil').add(new Option(STYLES[id].name, id));
+// A la pagina es tria la familia i l'estil surt a l'atzar. Aqui se'n tria un de concret,
+// que es el que cal per afinar-lo, o l'aleatori de la familia: un estil a cada Play, tal
+// com surten a la pagina.
+for (const [familia, { name, styles }] of Object.entries(FAMILIES)) {
+    const grup = document.createElement('optgroup');
+    grup.label = name;
+    grup.append(...styles.map((id) => new Option(titolDe(name, id), id)));
+    const aleatori = new Option(`${name} · Aleatori`);
+    aleatori.dataset.familia = familia;
+    grup.append(aleatori);
+    $('estil').append(grup);
+}
+
+/** La familia, si s'ha triat un aleatori; si s'ha triat un estil concret, undefined. */
+function familiaAleatoria() {
+    return $('estil').selectedOptions[0].dataset.familia;
+}
+
+function titolDe(familia, id) {
+    return `${familia} · ${STYLES[id].name}`;
+}
 
 function triarEstil() {
-    const { bpm } = STYLES[$('estil').value];
-    Object.assign($('bpm'), { min: bpm.min, max: bpm.max, value: bpm.default });
+    const familia = familiaAleatoria();
+    // Amb el BPM buit, pickStyle en tria un del marge de l'estil que surt.
+    const { min, max, default: value } = familia ? { ...familyBpm(familia), default: '' } : STYLES[$('estil').value].bpm;
+    Object.assign($('bpm'), { min, max, value, placeholder: familia ? 'aleatori' : '' });
 }
 $('estil').addEventListener('change', triarEstil);
 triarEstil();
@@ -71,7 +93,15 @@ function audio() {
 
 $('play').addEventListener('click', () => {
     const ctx = audio();
-    beat = createBeat({ style: $('estil').value, bpm: Number($('bpm').value), seed: Number($('llavor').value), context: ctx });
+    let style = $('estil').value;
+    let bpm = Number($('bpm').value);
+    const familia = familiaAleatoria();
+    if (familia) {
+        // Fora del marge no hi arriba cap estil, i pickStyle no en podria triar cap.
+        const { min, max } = familyBpm(familia);
+        ({ style, bpm } = pickStyle(familia, bpm ? Math.min(max, Math.max(min, bpm)) : null, beat?.info.style));
+    }
+    beat = createBeat({ style, bpm, seed: Number($('llavor').value), context: ctx });
     beat.start();
     $('pausa').textContent = 'Pausa';
 });
@@ -91,10 +121,10 @@ $('nova').addEventListener('click', () => { $('llavor').value = 1 + Math.floor(M
 setInterval(() => {
     if (!beat) return;
     const { state, section, bar, cycle, liveSources, queued } = beat.debug();
-    const { tonic, mode, progressions, renderMs, bpm, seed, start, instruments, arrangement } = beat.info;
+    const { style, tonic, mode, progressions, renderMs, bpm, seed, start, instruments, arrangement } = beat.info;
     const llista = (o) => Object.entries(o).map(([k, v]) => `${k} ${v}`).join(', ');
     $('estat').textContent = `${state}, ${section ?? '-'} compàs ${bar ?? '-'} (cicle ${cycle ?? '-'})\n`
-        + `bpm ${bpm}, llavor ${seed}, tònica midi ${tonic} ${mode}\n`
+        + `estil ${STYLES[style].name}, bpm ${bpm}, llavor ${seed}, tònica midi ${tonic} ${mode}\n`
         + `progressions: ${progressions.join('  |  ')}\n`
         + `inici: ${llista(start)}\n`
         + `instruments: ${llista(instruments)}\n`
@@ -112,13 +142,15 @@ $('mesura').addEventListener('click', async () => {
     $('mesura').disabled = true;
     const base = Number($('llavor').value) || 1;
     const files = [];
-    for (const id of STYLE_IDS) {
+    const estils = Object.values(FAMILIES)
+        .flatMap(({ name, styles }) => styles.map((id) => ({ id, titol: titolDe(name, id) })));
+    for (const { id, titol } of estils) {
         const bpm = STYLES[id].bpm.default;
         const lufs = [];
         const pics = [];
         const ms = [];
         for (let k = 0; k < LLAVORS; k++) {
-            $('taula').textContent = `Renderitzant ${STYLES[id].name}, llavor ${k + 1} de ${LLAVORS}…`;
+            $('taula').textContent = `Renderitzant ${titol}, llavor ${k + 1} de ${LLAVORS}…`;
             const { buffer, info } = await renderOffline({ style: id, bpm, seed: base + k, seconds: (26 * 240) / bpm });
             const m = measure(buffer);
             lufs.push(m.lufs);
@@ -127,7 +159,7 @@ $('mesura').addEventListener('click', async () => {
         }
         const [lo, hi] = [Math.min(...lufs), Math.max(...lufs)];
         const pic = Math.max(...pics);
-        files.push(`<tr><td>${STYLES[id].name}</td><td>${fora(lo.toFixed(1), lo < -15)}</td><td>${fora(hi.toFixed(1), hi > -13)}</td>`
+        files.push(`<tr><td>${titol}</td><td>${fora(lo.toFixed(1), lo < -15)}</td><td>${fora(hi.toFixed(1), hi > -13)}</td>`
             + `<td>${fora(pic.toFixed(1), pic > -1)}</td><td>${Math.min(...ms)}-${Math.max(...ms)}</td></tr>`);
     }
     $('taula').innerHTML = `<p>Llavors ${base} a ${base + LLAVORS - 1}. Objectiu: -14 ±1 LUFS i pic ≤ -1 dBFS.</p>`
