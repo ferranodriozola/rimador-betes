@@ -2,51 +2,95 @@
 
 Aquest document és per a la IA que ha d'escriure el codi. Conté tot el que cal saber: no hi ha cap altra conversa per consultar.
 
-**Què has de fer:** l'script, el llançador i les proves dels apartats 2 a 8. **No toquis el cercador ni les columnes del rimador**: això és una feina posterior, resumida a l'apartat 10 només perquè entenguis on va a parar el resultat.
+**Què has de fer:** l'script i el llançador dels apartats 2 a 9. **No toquis el cercador ni les columnes del rimador**: això és una feina posterior, resumida a l'apartat 11 només perquè entenguis on va a parar el resultat.
 
-**No facis cap cerca al CTILC mentre desenvolupes.** Les proves són sense connexió, i la prova real la faig jo.
+**No facis cap cerca al CTILC mentre desenvolupes.** Les primeres cerques reals les faig jo.
 
 ## 1. Context
 
 Rimador.cat és un cercador de rimes en català. Vull saber com de freqüent és cada paraula del seu diccionari, per poder ordenar les rimes més endavant. La font és el Corpus Textual Informatitzat de la Llengua Catalana (CTILC), de l'Institut d'Estudis Catalans: 126,6 milions d'ocurrències en textos del 1832 al 2022.
 
-L'script l'executo jo al meu Mac, des del Terminal i sense cap IA pel mig. Sé programar en Python i vull un codi senzill.
+L'script l'executo jo al meu Mac, des del Terminal i sense cap IA pel mig.
 
 ### Decisions preses
 
 | Decisió | Per què |
 |---|---|
-| Cercar per **forma**, no per lema | És el que necessita el rimador, i evita que els lemes del CTILC i els del diccionari no coincideixin (*abarrotada* pot ser d'*abarrotar* o d'*abarrotat*). |
+| Cercar per **forma**, no per lema | És el que necessita el rimador, i la resposta ja porta el lema i el codi de cada lectura. |
 | Cercar per **grups** («començada per»), no paraula per paraula | Unes 1.600 cerques en lloc de 624.775. |
 | **Corpus sencer**, sense filtre d'any | La pàgina només filtra el total de la cerca, no el desglossament per forma. Amb filtre caldria una cerca per a cada forma trobada: unes 156.000 més, uns 9 dies. |
-| **Una sola xifra per forma**, sense lema ni codi | N'hi ha prou per ordenar. El lema i el codi es desen igualment a la base de dades, per si més endavant calen. |
-| **Només la biblioteca estàndard** de Python | No cal instal·lar res. |
+| **Una xifra per a cada entrada del diccionari** (forma, lema i codi) | *força* nom i *força* del verb *forçar* no són igual de freqüents. Cal una equivalència entre els nostres codis i els del CTILC (apartat 8). |
 
-## 2. Fitxers
+## 2. El codi ha de ser tan senzill com sigui possible
+
+És el requisit més important. Sé programar en Python i vull poder llegir l'script de dalt a baix i entendre'l.
+
+- Un sol fitxer, amb funcions curtes i noms que diguin què fan.
+- Només la biblioteca estàndard. No cal instal·lar res.
+- Entre dues maneres de fer-ho, la que s'entengui abans, encara que no sigui la més ràpida.
+- **No hi posis res que no surti en aquest document.** En concret, no calen classes, opcions de línia d'ordres, fitxers de configuració, registres, fils ni bloquejos.
+- Si alguna cosa d'aquí complica molt el codi, digues-m'ho i proposa'm una alternativa abans de fer-la.
+
+Convencions del repositori: tot en català (noms, comentaris, missatges i documentació). Els comentaris expliquen el perquè, no el què. Cada script comença amb una capçalera que diu què fa i com s'executa.
+
+### Fitxers
 
 | Fitxer | Què és |
 |---|---|
 | `diccionaris/python/consultar_ctilc.py` | l'script (nou) |
-| `diccionaris/python/provar_ctilc.py` | les proves sense connexió (nou) |
 | `consultar-ctilc.command` | el llançador, a l'arrel, al costat de `gulp-dev.command` (nou) |
 | `diccionaris/ctilc/ctilc.sqlite` | les respostes desades (el crea l'script) |
 | `diccionaris/ctilc/frequencies.txt` | el resultat (el crea l'script) |
 | `.gitignore` | afegir-hi `diccionaris/ctilc/` |
 | `diccionaris/README.md` | afegir-hi un apartat curt que expliqui l'eina |
 
-**`diccionaris/ctilc/` ha de quedar fora del git.** El repositori és públic i encara no hi ha permís de l'IEC per publicar-ne les dades (apartat 9).
+**`diccionaris/ctilc/` ha de quedar fora del git.** El repositori és públic i encara no hi ha permís de l'IEC per publicar-ne les dades (apartat 10).
 
-Convencions del repositori: tot en català (noms, comentaris, missatges i documentació). Els comentaris expliquen el perquè, no el què. Cada script comença amb una capçalera que diu què fa i com s'executa; mira `diccionaris/python/provar.py` com a model.
+## 3. Prova o consulta completa
 
-## 3. D'on surten les paraules
+Quan s'executa, l'script pregunta: **«Vols fer una prova? (s/n)»**.
+
+- **Sí:** demana una llista de paraules, separades per espais o comes. Les consulta i n'escriu els resultats al Terminal. No desa res enlloc.
+- **No:** demana «Tens el permís de l'IEC per fer la consulta completa? (s/n)» i només continua amb `s`. Consulta tot el diccionari, o continua on s'havia quedat.
+
+**És el mateix codi per a tots dos casos.** Només canvien tres coses:
+
+| | Prova | Completa |
+|---|---|---|
+| Paraules demanades | les que escric | totes les del diccionari |
+| Base de dades | `sqlite3.connect(":memory:")` | `diccionaris/ctilc/ctilc.sqlite` |
+| Al final | les escriu al Terminal | escriu `frequencies.txt` |
+
+Tota la resta (el pla, les cerques, la lectura de la pàgina, la comprovació, els errors, el progrés, les equivalències i el recompte) són les mateixes funcions, sense cap `if` que miri si és una prova.
+
+La prova fa **les mateixes cerques que faria la completa** per trobar aquelles paraules. Per a *força*, no busca *força*, sinó el seu grup, *for-*. Així comprova de debò el que passarà després. Per això el pla sempre es calcula amb el diccionari sencer (apartat 6).
+
+El resultat de la prova són les entrades del diccionari de cada paraula, en l'ordre en què les he escrit, i al final les files del CTILC que no han encaixat amb cap entrada:
+
+```
+força
+  força    NCFS000     24.609
+  força    DI0CN0      11.937
+  força    ZRG              0
+  forçar   VMIP3S00       192
+  forçar   VMM02S00         2
+  sense equivalència: forçar V:1PS, 1
+
+xyzqwk
+  no és al diccionari
+```
+
+Així puc comprovar les equivalències a ull. Si una paraula no és al diccionari, es mostren igualment les files del CTILC que tingui. Si no s'ha pogut consultar, hi diu «no consultada», mai 0.
+
+## 4. D'on surten les paraules
 
 Les formes es llegeixen **del repositori a cada execució**. No hi ha d'haver cap llista ni cap xifra escrita al codi: si el diccionari canvia, n'hi ha d'haver prou de tornar a executar l'script.
 
 Fes servir `diccionaris/python/camins.py`, que ja sap on és tot:
 
-- Diccionari base: `camins.cami_columna(0)` (la forma) i `camins.cami_columna(2)` (el codi gramatical).
-- Apèndix de cada dialecte: `camins.cami_apendix(codi, 0)` i `camins.cami_apendix(codi, 2)`, per a cada codi de `camins.dialectes_amb_apendix()`. Un dialecte nou hi entra tot sol.
-- `camins.llegir_columna(cami)` torna la llista de valors. Les dues columnes van fila per fila; si no tenen la mateixa llargada, atura't i digues-ho.
+- Diccionari base: `camins.cami_columna(0)` (la forma), `camins.cami_columna(1)` (el lema) i `camins.cami_columna(2)` (el codi gramatical).
+- Apèndix de cada dialecte: `camins.cami_apendix(codi, 0)`, `(codi, 1)` i `(codi, 2)`, per a cada codi de `camins.dialectes_amb_apendix()`. Un dialecte nou hi entra tot sol.
+- `camins.llegir_columna(cami)` torna la llista de valors. Les tres columnes van fila per fila: `zip(..., strict=True)`, perquè peti si no tenen la mateixa llargada.
 
 **Es descarten** les files amb un codi que comença per:
 - `NP`: noms propis. El CTILC els té en una altra consulta.
@@ -54,9 +98,11 @@ Fes servir `diccionaris/python/camins.py`, que ja sap on és tot:
 
 Una forma que també surti amb un altre codi es conserva. La resta de formes amb guionet o apòstrof (*cinc-cents*, *abans-d'ahir*) també es consulten.
 
-A 24-12-2026 en queden **678.736 formes**, que són **624.775 claus** (la forma en minúscules, sense accents ni ce trencada). Serveixen per comprovar el teu codi, no per escriure-les-hi.
+Una **entrada** és una combinació de forma, lema i codi. Les repetides (al diccionari base i a un apèndix, per exemple) compten una sola vegada.
 
-## 4. Com funciona el cercador del CTILC
+A 24-12-2026 en queden **862.060 entrades**, amb **678.736 formes** diferents, que són **624.775 claus** (la forma en minúscules, sense accents ni ce trencada). Serveixen per comprovar el teu codi, no per escriure-les-hi.
+
+## 5. Com funciona el cercador del CTILC
 
 Petició `POST` a `https://ctilc.iec.cat/scripts/CTILCQConc_Formes2.asp`, sense iniciar sessió. Dades en UTF-8:
 
@@ -99,67 +145,73 @@ No cal saber abans quines paraules es confonen (n'hi ha unes 106.000): tornen to
 
 **La ela geminada i el guionet sí que compten.** *col·legi* funciona i *collegi* dona 0. El diccionari i el CTILC fan servir el mateix caràcter, `·`, i s'ha de conservar a la clau.
 
-## 5. El pla de cerques
+### Certificats
+
+El Python d'aquest Mac (3.15, de python.org) no té certificats instal·lats i `urllib` falla amb `CERTIFICATE_VERIFY_FAILED`. Comprovat que funciona amb els del sistema:
+
+```python
+ssl.create_default_context(cafile="/etc/ssl/cert.pem")
+```
+
+**No desactivis mai la verificació.**
+
+## 6. El pla de cerques
 
 S'agrupen les claus pel començament, amb un màxim de 3.000 claus per grup i prefixos de dues lletres com a mínim:
 
 ```
 planificar(claus, prefix):
     si només hi ha una clau                -> cerca coincident d'aquella clau
-    si el prefix té 2 lletres o més,
-       hi ha 3.000 claus o menys
-       i el prefix no és a "partits"       -> cerca «començada per» el prefix
-    si no:
+    si el prefix té 2 lletres o més
+       i hi ha 3.000 claus o menys         -> cerca «començada per» el prefix
+    si no, partir:
        si el prefix és ell mateix una clau -> cerca coincident del prefix
        per a cada lletra següent           -> planificar(les claus que hi comencen, prefix + lletra)
 ```
 
-Es comença amb totes les claus i el prefix buit, i el pla es recorre per ordre alfabètic. `partits` són els prefixos que el servidor no ha pogut respondre (apartat 6).
+Es comença amb totes les claus i el prefix buit, i el pla es recorre per ordre alfabètic.
 
 A 24-12-2026 surten **1.598 cerques**: 1.464 de «començada per» i 134 de coincidents. Són entre 3 i 4 hores, **estimades** a partir d'una desena de cerques reals (entre 3 i 21 s cadascuna, més la pausa).
 
-### Què queda per fer
+### Quines cerques s'han de fer
 
-Una clau està **coberta** si ja hi ha desada una cerca «començada per» un prefix seu o una cerca coincident d'aquella mateixa clau.
+Una clau està **coberta** si a la base ja hi ha una cerca «començada per» un prefix seu o una cerca coincident d'aquella mateixa clau.
 
-El pla es calcula sempre amb **totes** les claus, i després se'n treuen les cerques que tenen totes les claus cobertes. Fes-ho en aquest ordre: si es planifiqués només amb les claus pendents, en reprendre-ho els grups sortirien diferents i es repetirien cerques.
+1. El pla es calcula amb **totes** les claus del diccionari, més les paraules demanades (a la prova en puc escriure alguna que no hi sigui).
+2. Se'n queden només les cerques que tenen alguna clau **demanada i no coberta**.
 
-D'aquí surten soles dues coses:
+Fes-ho en aquest ordre. Si es planifiqués només amb les claus que falten, en reprendre-ho els grups sortirien diferents i es repetirien cerques.
 
-- **Reprendre:** en tornar a executar l'script, continua per la primera cerca que falta.
-- **Diccionari canviat:** una paraula nova gairebé sempre comença per un prefix ja consultat, i la seva xifra ja és a la base. Només es pregunta el que no estigui cobert i es refà `frequencies.txt`, sovint sense connectar-se.
+D'aquesta regla surten soles tres coses, sense cap codi a part:
 
-Per tornar-ho a consultar tot de zero (el corpus creix), s'esborra o es canvia de nom `ctilc.sqlite`. No cal cap opció.
+- **Prova:** es fan només les cerques de les paraules que he escrit.
+- **Reprendre:** es continua per la primera cerca que falta.
+- **Diccionari canviat:** una paraula nova gairebé sempre comença per un prefix ja consultat, i la seva xifra ja és a la base. Només es pregunta el que falti i es refà `frequencies.txt`, sovint sense connectar-se.
 
-## 6. L'execució
+Per tornar-ho a consultar tot de zero (el corpus creix), s'esborra o es canvia de nom `ctilc.sqlite`.
 
-### Ordres
+## 7. L'execució
 
-```bash
-python3 diccionaris/python/consultar_ctilc.py              # prova: 20 cerques
-python3 diccionaris/python/consultar_ctilc.py --completa   # totes les que falten
-```
+1. Preguntar si és una prova (apartat 3).
+2. Llegir el diccionari i fer el pla.
+3. Mostrar, **abans de connectar-se**, quantes paraules i quantes cerques són, i quantes ja estan fetes.
+4. Fer les cerques d'una en una, amb 1 segon de pausa, i desar cada resposta de seguida.
+5. Donar el resultat, també si s'ha aturat a mitges o si no hi havia cap cerca pendent.
+6. Dir quantes entrades tenen ocurrències, quantes són a 0, quantes no s'han consultat i quin tant per cent de les ocurrències de les nostres formes ha quedat sense equivalència.
 
-1. Llegir les formes i fer el pla.
-2. Mostrar, **abans de connectar-se**: formes, cerques del pla, cerques ja fetes, cerques que falten i temps previst.
-3. Amb `--completa`, demanar confirmació: «Tens el permís de l'IEC per fer la consulta completa? (s/n)». Només continua amb `s`.
-4. Fer les cerques i desar cada resposta de seguida.
-5. Escriure `frequencies.txt`. També quan s'atura a mitges o quan no hi havia cap cerca pendent.
-6. Dir quantes formes tenen ocurrències, quantes són a 0 i quantes no s'han consultat.
-
-**Les 20 de la prova** no són les 20 primeres: han d'estar repartides per tot el pla i incloure el grup amb més claus. Així el temps mitjà és representatiu i es veu si el servidor aguanta els grups grans. Queden desades i no es repeteixen.
+El `User-Agent` és `consultar_ctilc/1.0`, sense cap dada personal.
 
 ### La base de dades
 
 ```sql
 cerques(mena, text, data, total, durada, PRIMARY KEY (mena, text))
 files(forma, lema, codi, ocurrencies, PRIMARY KEY (forma, lema, codi))
-partits(prefix PRIMARY KEY)
 ```
 
 - Cada resposta es desa en **una sola transacció**: la cerca i totes les seves files, o res.
 - A `files`, `INSERT OR REPLACE`. Dues cerques poden tornar la mateixa fila, i sense aquesta clau es comptaria dues vegades.
-- `durada` és el temps de la cerca amb la pausa inclosa. En surten el temps acumulat i el que queda.
+- `lema` és el segon camp del `VALUE` tal com ve, amb la categoria (`forca F`).
+- `durada` és el temps de la cerca amb la pausa inclosa. En surten el temps que portem i el que queda.
 
 ### Comprovació de cada resposta
 
@@ -167,36 +219,19 @@ partits(prefix PRIMARY KEY)
 
 ### Errors
 
-| Què passa | Què s'ha de fer |
-|---|---|
-| Temps d'espera esgotat (120 s), HTTP 500 o resposta incompleta | Pot ser que el grup sigui massa gran. Esperar 10 s i repetir. Si torna a fallar i és «començada per», afegir el prefix a `partits`, refer el pla i continuar. |
-| Sense connexió o qualsevol altre error, també el cas anterior en una cerca coincident | Repetir després de 10, 30 i 90 s. Si continua fallant, la cerca queda pendent i es passa a la següent. |
-| 3 cerques fallides seguides | Aturar-se, dir per què i com es reprèn. |
-| HTTP 403 o 429 | Aturar-se a l'instant, sense repetir: el servidor ha dit que no. |
+El mateix per a qualsevol error (sense connexió, 120 s sense resposta, error del servidor o resposta incompleta):
+
+1. Repetir la cerca després de 10, 30 i 90 s.
+2. Si continua fallant i és «començada per», potser el grup és massa gran: partir-lo per la lletra següent i continuar amb els trossos. Si és coincident, deixar-la pendent i passar a la següent.
+3. Si fallen 3 cerques seguides, aturar-se i dir per què. En tornar a executar l'script, es continua.
+
+Una excepció: amb un **HTTP 403 o 429**, aturar-se a l'instant sense repetir. El servidor ha dit que no.
 
 Una cerca fallida no es desa mai com a 0.
 
-### Respecte pel servidor
-
-- Una sola connexió, mai en paral·lel, i 1 segon de pausa entre cerques.
-- Que no se'n puguin executar dues còpies alhora (dues finestres obertes): un bloqueig amb `fcntl.flock` sobre un fitxer de `diccionaris/ctilc/`.
-- `User-Agent` amb un nom genèric d'eina: `consultar_ctilc/1.0`. Si existeix la variable d'entorn `CTILC_CONTACTE`, s'hi afegeix el que digui. La poso jo, si vull donar un contacte a l'IEC. L'script no ha de buscar cap dada personal pel seu compte ni tenir-ne cap d'escrita.
-
-### Certificats
-
-El Python d'aquest Mac (3.15, de python.org) no té certificats instal·lats i `urllib` falla amb `CERTIFICATE_VERIFY_FAILED`. Comprovat que funciona amb els del sistema:
-
-```python
-ssl.create_default_context(cafile="/etc/ssl/cert.pem")   # si el fitxer existeix; si no, sense cafile
-```
-
-**No desactivis mai la verificació.**
-
-## 7. La pantalla i el llançador
-
 ### El progrés
 
-Un bloc que es redibuixa al mateix lloc:
+Un bloc que es redibuixa al mateix lloc, amb codis ANSI, en començar i en acabar cada cerca:
 
 ```
 CTILC      [████████░░░░░░░░░░░░]  41,2 %
@@ -207,82 +242,179 @@ Ara:       for- (de «for» a «fòrums»)
 Ctrl+C per aturar. Es pot reprendre quan vulguis.
 ```
 
-- **Cerques:** fetes i previstes. Compta tot el pla, no només la sessió d'ara: en reprendre-ho, la barra continua on era. Si es parteix un grup, el total puja.
-- **Paraules:** formes del diccionari ja cobertes i les que falten.
+- **Cerques i paraules:** compten tot el que s'ha demanat, no només la sessió d'ara. En reprendre-ho, la barra continua on era.
 - **Temps que portem:** la suma de les durades desades, de totes les sessions.
 - **Temps que queda:** durada mitjana de les cerques desades × cerques que falten. Fins que no n'hi hagi cap, «calculant...».
-- **Ara:** es consulta un grup, no una paraula sola. Per això es mostra el prefix i la primera i l'última paraula del grup.
-- Durant una espera per error, la línia «Ara» diu què ha passat i quant falta per tornar-ho a provar.
-
-Es redibuixa en començar i en acabar cada cerca. No facis cap fil a part per moure el rellotge. Amb codis ANSI n'hi ha prou. Si la sortida no és un terminal (`isatty`), escriu una línia per cerca.
+- **Ara:** es consulta un grup, no una paraula sola. Per això es mostra el prefix i la primera i l'última paraula del grup. Durant una espera per error, diu què ha passat i quant falta per repetir-ho.
 
 ### Aturar i reprendre
 
-- **Ctrl+C** atura l'script net, sense traça d'error. La cerca que hi havia a mitges es descarta i serà la primera en reprendre-ho. S'escriu `frequencies.txt` i es diu quantes cerques falten i com es continua.
-- Tancar la finestra, apagar l'ordinador o quedar-se sense xarxa no ha de fer perdre res més que la cerca en curs.
+**Ctrl+C** atura l'script net, sense traça d'error. La cerca que hi havia a mitges es descarta i serà la primera en reprendre-ho. Es dona el resultat que hi hagi i, a la consulta completa, es diu quantes cerques falten.
+
+Tancar la finestra o apagar l'ordinador tampoc no ha de fer perdre res més que la cerca en curs.
 
 ### `consultar-ctilc.command`
 
-Doble clic des del Finder. Segueix el model de `bot/programador/programador.command` (moure's a la seva carpeta, el `PATH`, comprovar que hi ha `python3` i esperar Intro abans de tancar). A més:
+Doble clic des del Finder. Només obre l'script: les preguntes les fa ell. Copia l'estructura de `bot/programador/programador.command` (moure's a la seva carpeta, el `PATH`, comprovar que hi ha `python3` i esperar Intro abans de tancar), amb dos detalls:
 
-- Un menú: `1` prova de 20 cerques, `2` execució completa o continuar-la.
 - Executar l'script amb `caffeinate -i`, perquè el Mac no s'adormi a mitja execució.
-- Amb Ctrl+C s'ha d'aturar l'script, però la finestra ha de quedar oberta amb el missatge final.
-- Ha de tenir permís d'execució (`chmod +x`, i mode `100755` al git).
+- Permís d'execució (`chmod +x`, i mode `100755` al git).
 
-## 8. El resultat i les proves
+## 8. Les equivalències de categories
 
-### `frequencies.txt`
+Cada fila del CTILC s'ha d'apuntar a l'entrada del diccionari que li correspon. Per exemple:
 
-Text UTF-8, ordenat, una línia per forma:
+| Entrada del diccionari | Fila del CTILC | Ocurrències |
+|---|---|---|
+| `força$força$NCFS000` | `força F:S` | 24.609 |
+| `força$força$DI0CN0` | `força QUA:` | 11.937 |
+| `força$forçar$VMIP3S00` | `forçar V:3PI` | 192 |
+| `força$forçar$VMM02S00` | `forçar V:2IM` | 2 |
+
+### Els codis
+
+Aquest fragment ja està provat amb dades reals. Fes-lo servir tal com és:
+
+```python
+# Les dues primeres lletres del nostre codi -> categories del CTILC.
+CATEGORIES = {
+    "NC": {"N"},                                   # noms
+    "AQ": {"A"}, "AO": {"A", "NUM"},               # adjectius i ordinals
+    "DN": {"NUM"}, "DA": {"AR"},                   # numerals i articles
+    "DD": {"DEM"}, "PD": {"DEM"},                  # demostratius
+    "DP": {"POS"}, "PX": {"POS"},                  # possessius
+    "DI": {"IND", "QUA"}, "PI": {"IND", "QUA"},    # indefinits i quantitatius
+    "DE": {"IND", "QUA"}, "DT": {"IND", "QUA"}, "PT": {"IND", "QUA"},
+    "DR": {"REL"}, "PR": {"REL", "AV", "C"},       # relatius, amb «com», «on» i «quan»
+    "PP": {"P"}, "P0": {"P"},                      # pronoms personals
+    "ZR": {"AV"}, "ZC": {"C"}, "ZS": {"PO", "CT"}, # adverbis, conjuncions, preposicions
+    "ZI": {"I"}, "ZF": {"L"},                      # interjeccions, «etcètera»
+}
+NOMS = {"M", "F", "MF", "MS", "FS", "MP", "FP", "MFP"}
+ADJECTIUS = {"A", "AI", "AII", "AM", "AF", "AMP"}
+
+# Mode i temps: posicions 3 i 4 del nostre codi (VMIP3S00 -> IP).
+TEMPS = {"IP": "PI", "II": "II", "IS": "PT", "IF": "FU", "IC": "CO", "CC": "CO",
+         "SP": "PS", "SI": "IS", "M0": "IM"}
+PERSONES = {"1S": "1", "2S": "2", "3S": "3", "1P": "4", "2P": "5", "3P": "6"}
+# Quan la 1a i la 3a persona són iguals (cantava), el diccionari només apunta la 1a.
+PRIMERA_I_TERCERA = {"II", "IS", "CC", "SP", "SI"}
+
+
+def llegir_codi_nostre(codi):
+    """NCFS000 -> ({"N"}, "F", "S"); VMII1S00 -> ({"1II", "3II"}, "", "")."""
+    if codi[0] == "V":
+        if codi[2] == "N":
+            return {"IF"}, "", ""
+        if codi[2] == "G":
+            return {"GE"}, "", ""
+        if codi[2] == "P":
+            return {"R"}, codi[6], codi[5]
+        temps, persona = codi[2:4], codi[4:6]
+        formes = {PERSONES[persona] + TEMPS[temps]}
+        if persona == "1S" and temps in PRIMERA_I_TERCERA:
+            formes.add("3" + TEMPS[temps])
+        return formes, "", ""
+    lloc = 2 if codi[0] == "N" else 3
+    genere, nombre = codi[lloc:lloc + 1], codi[lloc + 1:lloc + 2]
+    return (CATEGORIES[codi[:2]],
+            genere if genere in ("M", "F") else "",
+            nombre if nombre in ("S", "P") else "")
+
+
+def llegir_codi_ctilc(codi):
+    """F:S -> ("N", "F", "S"); V:3PI -> ("3PI", "", ""); V:RMS -> ("R", "M", "S")."""
+    categoria, _, flexio = codi.partition(":")
+    if categoria in ("V", "VA") and not flexio.startswith("R"):
+        return flexio, "", ""
+    if categoria in ("V", "VA"):
+        return "R", flexio[1], flexio[2]
+    if categoria in NOMS | ADJECTIUS and not categoria.startswith("MF"):
+        flexio += categoria.lstrip("A")     # el gènere pot ser només a la categoria
+    genere = "F" if "F" in flexio else "M" if "M" in flexio else ""
+    nombre = "P" if "P" in flexio else "S" if "S" in flexio else ""
+    if categoria in NOMS:
+        categoria = "N"
+    elif categoria in ADJECTIUS:
+        categoria = "A"
+    return categoria, genere, nombre
+
+
+def equivalen(nostre, ctilc):
+    """El gènere i el nombre només compten si tots dos codis els diuen."""
+    return (ctilc[0] in nostre[0]
+            and (not nostre[1] or not ctilc[1] or nostre[1] == ctilc[1])
+            and (not nostre[2] or not ctilc[2] or nostre[2] == ctilc[2]))
+```
+
+`llegir_codi_ctilc` rep el tercer camp del `VALUE` (`F:S`, `V:3PI`...). Si algun dia el diccionari té un codi que no és a les taules, l'script ha de petar i dir quin és, no saltar-se'l.
+
+### Quina fila va a cada entrada
+
+Per a cada forma, es miren només les files amb **la mateixa grafia exacta** (sense comptar les majúscules):
+
+1. A cada entrada li toquen les files amb un codi equivalent **i el mateix lema**.
+2. Si no n'hi ha cap amb el mateix lema, li toquen les de codi equivalent que tinguin un lema que no sigui de cap altra entrada d'aquella forma. Cal perquè els lemes no sempre coincideixen: *som* és de *ser* al diccionari i d'*ésser* al CTILC.
+3. **Participi i adjectiu.** Si sobra una fila d'adjectiu, se suma al participi del mateix gènere i nombre, i al revés. El diccionari té *cantat* només com a participi, i el CTILC el reparteix entre participi (760) i adjectiu (116). Sense això, *col·legiats* quedaria a 0 tot i sortir-hi 109 vegades. Es fa al final, només amb les files que no ha agafat cap entrada.
+4. La xifra de l'entrada és la suma de les seves files.
+
+Per comparar els lemes, al del CTILC se li treu la categoria i el número final (`haver_1 V` és *haver*). I una sola excepció: el lema *anar* amb un codi que comença per `VA` es compara com a *va*, que és com el CTILC en diu de l'auxiliar (*vaig cantar*, 102.605) per separar-lo d'*anar* (*vaig a casa*, 7.767).
+
+### Què s'ha de saber del resultat
+
+- **Una mateixa fila pot anar a dues entrades** si el CTILC no les distingeix: *aquest* determinant i *aquest* pronom tenen la mateixa xifra. Per això les xifres de les entrades d'una forma no s'han de sumar.
+- **Hi ha files que no van enlloc**, i és correcte: *musica* surt 459 vegades com a nom (grafia antiga de *música*), però al diccionari només és del verb *musicar*. Es queden a la base de dades.
+- **Comprovat amb 2.447 formes** de set grups reals (*canta-*, *cinc-*, *col·l-*, *ent-*, *forc-*, *mus-* i *refl-*): s'assigna el 98,5 % de les ocurrències, i 38 formes que surten al CTILC queden amb totes les entrades a 0. La resta del diccionari no s'ha comprovat.
+
+## 9. El resultat
+
+`frequencies.txt`, text UTF-8 ordenat, una línia per entrada. Farà uns 28 MB:
 
 ```
-forma$ocurrències
+forma$lema$codi$ocurrències
 ```
 
-- La xifra és la suma de **totes les lectures** d'aquella grafia exacta. Els homògrafs la comparteixen: *dona* suma el nom i el verb.
-- **0** vol dir que s'ha consultat i no hi és. **Si no s'ha consultat, la forma no hi surt.** Són coses diferents i no s'han de barrejar.
-- S'escriu en un fitxer temporal i després es canvia de nom, perquè una aturada no el deixi a mitges.
-- Farà uns 10 MB.
+- La forma, el lema i el codi són els del diccionari, tal com hi surten.
+- **0** vol dir que s'ha consultat i que no hi és amb aquella categoria. **Si no s'ha consultat, l'entrada no hi surt.** Són coses diferents i no s'han de barrejar.
+- S'escriu sencer cada vegada a partir de la base. Si es fa malbé, o si es corregeix una equivalència, n'hi ha prou de tornar a executar l'script: no es torna a consultar res.
 
-### Proves sense connexió
+### Comprovacions
 
-`provar_ctilc.py`, amb un diccionari de joguina en una carpeta temporal (la variable `RIMADOR_ARREL` canvia l'arrel que fa servir `camins.py`) i un servidor simulat que torni pàgines fetes amb el marcatge de l'apartat 4. No hi posis pàgines reals del CTILC. Ha de comprovar:
+No deixis cap fitxer de proves al repositori. Mentre desenvolupes, comprova-ho **sense connexió**, amb pàgines inventades que segueixin el marcatge de l'apartat 5, i digues-me què has comprovat:
 
-1. Es llegeixen les files, el total i la resposta buida.
+1. *força* i *forca* surten amb xifres diferents, i cada entrada de *força* té la seva (taula de l'apartat 8).
 2. Una resposta on la suma no quadra no es desa.
-3. *força* i *forca* surten amb xifres diferents, i les lectures de *força* se sumen.
-4. Els codis `NP`, `WN` i `WG` queden fora.
-5. Cada clau queda coberta per una cerca i només una.
-6. Aturat a mitges i reprès, fa només les cerques que faltaven i dona el mateix resultat que d'una tirada.
-7. Una paraula nova amb un prefix ja consultat no provoca cap cerca i surt a `frequencies.txt`.
-8. Un grup que falla dues vegades es parteix, i en reprendre-ho continua partit.
-9. Amb un 403 s'atura a l'instant.
-10. Una forma no consultada no surt a `frequencies.txt`.
-
-Amb el diccionari de debò, i també sense connexió, comprova que el pla dona les xifres dels apartats 3 i 5, o les que toquin si el diccionari ha canviat.
+3. Aturat a mitges i reprès, fa només les cerques que faltaven i dona el mateix resultat que d'una tirada.
+4. Una paraula nova amb un prefix ja consultat no provoca cap cerca i surt al resultat.
+5. Un grup que falla es parteix i no se'n perd cap paraula.
+6. La prova no crea ni modifica cap fitxer.
+7. *cantava* (`VMII1S00`) suma les files `V:1II` i `V:3II`, i *cantat* (`VMP00SM0`), les de participi i adjectiu.
+8. Tots els codis del diccionari tenen equivalència: `llegir_codi_nostre` no peta amb cap.
+9. Amb el diccionari de debò, el pla dona les xifres dels apartats 4 i 6, o les que toquin si el diccionari ha canviat.
 
 ### Valors reals per a la meva prova
 
 Consultats el 24-12-2026. Poden pujar, perquè el corpus creix.
 
-| `cadforma` | Condició | Total | Files |
-|---|---|---|---|
-| `força` | coincident | 37.520 | 12 |
-| `cantaire` | coincident | 170 | 3 |
-| `xyzqwk` | coincident | 0 | 0 |
-| `forc` | començada per | 54.190 | 194 |
-| `cinc-` | començada per | 1.303 | 10 |
-| `refl` | començada per | 21.182 | 411 |
-| `col·l` | començada per | 48.301 | 489 |
-| `mus` | començada per | 47.046 | 638 |
-| `ent` | començada per | 364.094 | 3.792 |
+| Paraula | Entrades |
+|---|---|
+| *força* | les de l'apartat 3 |
+| *forca* | `NCFS000` 674, *forcar* `VMIP3S00` 2, *forcar* `VMM02S00` 0 |
+| *forçà* | `VMIS3S00` 53 |
+| *cantaire* | `NCCS000` 114, `AQ0CS0` 56 |
+| *cantat* | `VMP00SM0` 876 |
+| *entrar* | `VMN00000` 17.526 |
+| *música* | `NCFS000` 16.640, *músic* `AQ0FS0` 9 |
+| *reflex* | `NCMS000` 1.870, `AQ0MS0` 92 |
+| *col·laboració* | `NCFS000` 4.255 |
+| *cinc-cents* | `DN0MP0` 935, `NCCN000` 0 |
+| *xyzqwk* | no és al diccionari |
 
-Dins de *força*, per grafia: *força* 36.741, *forca* 676, *forçà* 53, *fòrça* 48 i *fórca* 2.
+Són 8 cerques. Afegint-hi *sirena* es prova també *si-*, el grup més gran de tots (3.000 claus), i es veu si el servidor l'aguanta.
 
-## 9. Permís de l'IEC
+## 10. Permís de l'IEC
 
-**Encara no ha contestat.** Fins que no hi hagi permís, només la prova de 20 cerques.
+**Encara no ha contestat.** Fins que no hi hagi permís, només proves amb unes quantes paraules.
 
 Consultat el 22-12-2026:
 
@@ -297,7 +429,7 @@ No és assessorament jurídic.
 
 1. Permís per a la consulta automàtica (unes 1.600 cerques, d'una en una).
 2. Permís per **publicar les dades que en surtin** al web i al repositori, que són públics.
-3. Si poden passar directament un fitxer amb les ocurrències per forma. Idealment, també **només dels textos del 1931 al 2022**, que amb la pàgina no és viable. Si el passen, l'script no cal.
+3. Si poden passar directament un fitxer amb les ocurrències per forma, lema i codi. Idealment, també **només dels textos del 1931 al 2022**, que amb la pàgina no és viable. Si el passen, l'script no cal.
 
 ### Si diuen que no
 
@@ -306,20 +438,20 @@ No és assessorament jurídic.
 
 No s'ha comprovat quantes paraules del rimador cobreix cadascuna.
 
-## 10. Més endavant: el rimador (no ho facis ara)
+## 11. Més endavant: el rimador (no ho facis ara)
 
 La idea és ordenar les rimes per freqüència dins de cada grup de síl·labes.
 
 - **Nivell en lloc de xifra.** Del 0 al 15, en escala logarítmica: 0 és «sense dada», 1 és «0 ocurrències» i del 2 al 15, de menys a més freqüent.
-- **Una columna nova**, `col_11`, per al diccionari base i per a cada apèndix, calculada a partir de `frequencies.txt`. Tocaria `camins.py`, `columnes.py`, `internar.py`, `versions.py` i `js/script.js`. No pot ser un camp més de `diccionari.5.2.3.txt`, que n'ha de tenir set.
+- **Una columna nova**, `col_11`, per al diccionari base i per a cada apèndix, calculada a partir de `frequencies.txt` (es busca cada fila per forma, lema i codi). Tocaria `camins.py`, `columnes.py`, `internar.py`, `versions.py` i `js/script.js`. No pot ser un camp més de `diccionari.5.2.3.txt`, que n'ha de tenir set.
 - **Cost**, mesurat amb freqüències simulades: entre un 8 i un 9 % més de baixada i menys d'1 MB de memòria. Ordenar, de 0,5 a 14 ms segons la rima (al Mac; falta provar-ho en un mòbil).
 - **Biaix previsible:** són textos escrits des del 1832. Els arcaismes hi poden sortir inflats, i les formes dialectals com *cante*, infravalorades.
 - Caldrà citar la font al web.
 
-## 11. Ordre de treball
+## 12. Ordre de treball
 
 1. Jo demano els permisos a l'IEC.
-2. Tu escrius l'script, el llançador i les proves, i les passes sense connexió.
-3. Jo faig la prova de 20 cerques i en revisem els resultats: si els valors quadren, quant triga i si el servidor aguanta els grups grans.
-4. Amb el permís de l'IEC, faig l'execució completa.
+2. Tu escrius l'script i el llançador, i els comproves sense connexió.
+3. Jo faig una prova amb les paraules de l'apartat 9 i miro si les xifres quadren i quant triga.
+4. Amb el permís de l'IEC, faig la consulta completa.
 5. Els canvis al rimador, en una feina a part.
